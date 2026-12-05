@@ -190,14 +190,136 @@
     .orb-ring-active {
       animation: orbRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
     }
+
+    .auth-input {
+      width: 100%;
+      border-radius: 0.75rem;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      padding: 0.625rem 0.875rem;
+      font-size: 0.875rem;
+      color: #1e293b;
+    }
+    .auth-input:focus {
+      outline: none;
+      border-color: #14b8a6;
+      box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.12);
+    }
   </style>
 </head>
 <body class="text-slate-800 antialiased selection:bg-teal-100 selection:text-teal-900">
   <!-- Floating Toast Container -->
   <div id="toastContainer" class="fixed right-4 top-20 z-50 flex max-w-sm flex-col gap-2"></div>
 
+
+  <!-- Sign-in / Registration (login module design; backed by the DischargeAssistant auth server) -->
+  <div id="authScreen" class="flex min-h-screen flex-col bg-gradient-to-br from-brand-50 via-white to-slate-50">
+    <header class="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white shadow-sm shadow-teal-600/20">
+          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+        </div>
+        <span class="font-display text-lg font-bold tracking-tight text-slate-900">Discharge Assistant</span>
+      </div>
+    </header>
+    <main class="flex flex-1 items-start justify-center px-4 pb-16 pt-4 sm:pt-10">
+      <div class="w-full max-w-md">
+        <div class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm">
+          <div id="authLoading" class="py-10 text-center text-sm text-slate-500">Checking your session…</div>
+
+          <!-- Login -->
+          <div id="loginView" class="hidden">
+            <h1 class="text-2xl font-bold text-slate-900">Welcome back</h1>
+            <p class="mt-1 text-sm text-slate-600">Sign in to see your recovery plan or your review queue.</p>
+            <form id="loginForm" class="mt-6 space-y-4" novalidate>
+              <div>
+                <label for="loginEmail" class="mb-1.5 block text-sm font-medium text-slate-700">Email</label>
+                <input id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" class="auth-input" required />
+              </div>
+              <div>
+                <label for="loginPassword" class="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
+                <div class="relative">
+                  <input id="loginPassword" type="password" autocomplete="current-password" class="auth-input pr-16" required />
+                  <button id="loginShowPw" type="button" class="absolute inset-y-0 right-0 w-14 text-xs font-semibold text-slate-500 hover:text-slate-700" aria-label="Show password">Show</button>
+                </div>
+              </div>
+              <div id="loginTotpWrap" class="hidden">
+                <label for="loginTotp" class="mb-1.5 block text-sm font-medium text-slate-700">Authentication code</label>
+                <input id="loginTotp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" class="auth-input tracking-[0.3em]" />
+                <p class="mt-1 text-xs text-slate-500">Two-factor authentication is enabled on this account.</p>
+              </div>
+              <div id="loginError" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"></div>
+              <button id="loginSubmit" type="submit" class="btn-interactive w-full rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 disabled:opacity-60">Sign in</button>
+            </form>
+            <p class="mt-5 text-center text-sm text-slate-600">
+              New here? <button type="button" onclick="showAuthView('register')" class="font-semibold text-teal-700 hover:underline">Create an account</button>
+            </p>
+            <div id="demoAccounts" class="mt-6 hidden rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <p class="text-sm font-semibold text-slate-800">Demo accounts (development only)</p>
+              <p id="demoPasswordNote" class="mt-1 text-xs text-slate-500"></p>
+              <div id="demoButtons" class="mt-3 grid grid-cols-2 gap-2"></div>
+              <p id="demoHint" class="mt-2 hidden text-xs text-amber-700"></p>
+            </div>
+          </div>
+
+          <!-- Register -->
+          <div id="registerView" class="hidden">
+            <h1 class="text-2xl font-bold text-slate-900">Create your account</h1>
+            <p class="mt-1 text-sm text-slate-600">Choose how you will use Discharge Assistant AI.</p>
+            <form id="registerForm" class="mt-6 space-y-4" novalidate>
+              <fieldset>
+                <legend class="mb-1.5 block text-sm font-medium text-slate-700">I am a…</legend>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button type="button" data-role="patient" class="role-option flex items-start gap-3 rounded-xl border p-3 text-left transition">
+                    <span><span class="block text-sm font-semibold text-slate-900">Patient</span><span class="block text-xs text-slate-500">Get a clear recovery plan from your discharge summary.</span></span>
+                  </button>
+                  <button type="button" data-role="doctor" class="role-option flex items-start gap-3 rounded-xl border p-3 text-left transition">
+                    <span><span class="block text-sm font-semibold text-slate-900">Doctor</span><span class="block text-xs text-slate-500">Review flagged details for your hospital's patients.</span></span>
+                  </button>
+                </div>
+              </fieldset>
+              <div>
+                <label for="regName" class="mb-1.5 block text-sm font-medium text-slate-700">Full name</label>
+                <input id="regName" autocomplete="name" class="auth-input" />
+              </div>
+              <div>
+                <label for="regEmail" class="mb-1.5 block text-sm font-medium text-slate-700">Email</label>
+                <input id="regEmail" type="email" autocomplete="email" class="auth-input" />
+              </div>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label for="regPassword" class="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
+                  <input id="regPassword" type="password" autocomplete="new-password" class="auth-input" />
+                  <p id="regStrength" class="mt-1 text-xs text-slate-500">min. 10 characters</p>
+                </div>
+                <div>
+                  <label for="regConfirm" class="mb-1.5 block text-sm font-medium text-slate-700">Confirm password</label>
+                  <input id="regConfirm" type="password" autocomplete="new-password" class="auth-input" />
+                </div>
+              </div>
+              <div id="regDoctorInfo" class="hidden rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-sm text-teal-800">
+                After signing up, submit your medical registration for verification. A hospital admin must also add you to their hospital.
+              </div>
+              <label class="flex items-start gap-2 text-sm text-slate-700">
+                <input id="regAccept" type="checkbox" class="mt-1 h-4 w-4 accent-teal-700" />
+                <span>I agree to the terms of use and to my discharge documents being processed to create a recovery plan. This is a demonstration platform and does not replace medical advice.</span>
+              </label>
+              <div id="regIssues" class="hidden rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800"></div>
+              <div id="regError" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"></div>
+              <button id="regSubmit" type="submit" class="btn-interactive w-full rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 disabled:opacity-60">Create account</button>
+            </form>
+            <p class="mt-5 text-center text-sm text-slate-600">
+              Already registered? <button type="button" onclick="showAuthView('login')" class="font-semibold text-teal-700 hover:underline">Sign in</button>
+            </p>
+          </div>
+        </div>
+        <p class="mt-4 text-center text-xs text-slate-500">This assistant explains your discharge document. It does not replace your doctor.</p>
+      </div>
+    </main>
+  </div>
+
   <!-- Top Navigation Header -->
-  <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+  <header id="appHeader" class="hidden sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
       <div class="flex items-center gap-3">
         <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white shadow-sm shadow-teal-600/20">
@@ -233,11 +355,18 @@
           <span id="healthDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
           <span id="healthText">Checking API...</span>
         </span>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 font-semibold text-teal-800 ring-1 ring-inset ring-teal-600/20">
+          <span id="authUserName"></span>
+          <span id="authUserRole" class="font-medium text-teal-600"></span>
+        </span>
+        <button id="signOutBtn" type="button" onclick="authLogout()" class="btn-interactive rounded-full border border-slate-200 bg-white px-3 py-1 font-semibold text-slate-700 hover:bg-slate-50">
+          Sign out
+        </button>
       </div>
     </div>
   </header>
 
-  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+  <main id="appMain" class="hidden mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
     <!-- Real-Time Emergency Red-Flag Alert Banner (Triggered by Voice Tool) -->
     <section id="urgentAlertBanner" class="urgent-flash-banner mb-6 hidden rounded-2xl border-2 border-red-500 bg-gradient-to-r from-red-600 via-rose-600 to-red-700 p-5 text-white shadow-xl">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -305,6 +434,14 @@
           </div>
 
           <form id="parseForm" class="mt-5 space-y-4">
+            <!-- Doctors attach the plan to a hospital they are authorized to review (hidden for patients) -->
+            <div id="doctorHospitalWrap" class="hidden">
+              <label for="doctorHospitalSelect" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Hospital
+              </label>
+              <select id="doctorHospitalSelect" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/10"></select>
+              <p id="doctorHospitalHint" class="mt-1 text-xs text-slate-400">Only doctors at this hospital can open the care plan.</p>
+            </div>
             <!-- File Dropzone -->
             <label
               for="fileInput"
@@ -716,6 +853,328 @@
   </footer>
 
   <script>
+    // ---------------------------------------------------------------------
+    // Authentication (login module flow) against the DischargeAssistant auth
+    // server, reached same-origin via /api/v1/*. Access token lives in memory
+    // only; the httpOnly refresh cookie restores the session on reload.
+    // ---------------------------------------------------------------------
+    const AUTH_API = '/api/v1';
+    const PROTOTYPE_ROLES = ['patient', 'doctor'];
+    const ROLE_LABEL = { patient: 'Patient', doctor: 'Doctor', hospital_admin: 'Hospital admin', platform_admin: 'Platform admin' };
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    let accessToken = null;
+    let authUser = null;
+    let refreshInFlight = null;
+    let registerRole = 'patient';
+    let needMfa = false;
+
+    async function authApi(path, { method = 'GET', json, token } = {}) {
+      const headers = {};
+      if (json !== undefined) headers['Content-Type'] = 'application/json';
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(`${AUTH_API}${path}`, {
+        method,
+        headers,
+        body: json !== undefined ? JSON.stringify(json) : undefined,
+        credentials: 'same-origin',
+      });
+      let data = null;
+      try { data = await res.json(); } catch (_) { /* 204 / empty body */ }
+      return { res, data };
+    }
+
+    function authErrorText(data, fallback) {
+      const d = data && data.detail;
+      if (typeof d === 'string' && d) return d;
+      if (data && data.error && data.error.message) return data.error.message;
+      return fallback;
+    }
+
+    function refreshSession() {
+      if (!refreshInFlight) {
+        refreshInFlight = (async () => {
+          try {
+            const { res, data } = await authApi('/auth/refresh', { method: 'POST' });
+            if (!res.ok) return null;
+            accessToken = data.access_token;
+            return data;
+          } catch (_) {
+            return null;
+          } finally {
+            refreshInFlight = null;
+          }
+        })();
+      }
+      return refreshInFlight;
+    }
+
+    // Drop-in replacement for fetch() on protected prototype routes.
+    async function authFetch(url, options = {}) {
+      const withToken = () => {
+        const headers = new Headers(options.headers || {});
+        if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+        return fetch(url, { ...options, headers });
+      };
+      let res = await withToken();
+      if (res.status === 401) {
+        const refreshed = await refreshSession();
+        if (refreshed) {
+          res = await withToken();
+        } else {
+          onSessionLost();
+        }
+      }
+      return res;
+    }
+
+    function onSessionLost() {
+      if (!authUser) return;
+      authUser = null;
+      accessToken = null;
+      if (typeof showToast === 'function') showToast('Your session has ended. Please sign in again.', 'warning');
+      showAuthScreen('login');
+    }
+
+    function showAuthView(view) {
+      document.getElementById('authLoading').classList.add('hidden');
+      document.getElementById('loginView').classList.toggle('hidden', view !== 'login');
+      document.getElementById('registerView').classList.toggle('hidden', view !== 'register');
+      if (view === 'login') loadDemoAccounts();
+    }
+
+    function showAuthScreen(view) {
+      document.getElementById('appHeader').classList.add('hidden');
+      document.getElementById('appMain').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+      showAuthView(view);
+    }
+
+    async function enterApp(tokenResponse) {
+      accessToken = tokenResponse.access_token;
+      const user = tokenResponse.user || { id: tokenResponse.user_id, role: tokenResponse.role, full_name: '' };
+      if (!PROTOTYPE_ROLES.includes(user.role)) {
+        await authApi('/auth/logout', { method: 'POST' });
+        accessToken = null;
+        throw new Error(`${ROLE_LABEL[user.role] || 'This'} accounts cannot use the Discharge Assistant prototype. Please sign in as a patient or doctor.`);
+      }
+      authUser = user;
+      document.getElementById('authUserName').textContent = user.full_name || user.email || 'Signed in';
+      document.getElementById('authUserRole').textContent = `· ${ROLE_LABEL[user.role]}`;
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appHeader').classList.remove('hidden');
+      document.getElementById('appMain').classList.remove('hidden');
+      await setupDoctorHospitals();
+    }
+
+    async function setupDoctorHospitals() {
+      const wrap = document.getElementById('doctorHospitalWrap');
+      const select = document.getElementById('doctorHospitalSelect');
+      const hint = document.getElementById('doctorHospitalHint');
+      select.innerHTML = '';
+      if (!authUser || authUser.role !== 'doctor') {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      const { res, data } = await authApi('/doctors/me', { token: accessToken });
+      const verified = res.ok && data && data.profile && data.profile.verification_status === 'verified';
+      const hospitals = verified
+        ? (data.memberships || []).filter(
+            (m) => m.membership_role === 'doctor' && m.membership_status === 'active' && m.hospital_verification_status === 'verified'
+          )
+        : [];
+      for (const h of hospitals) {
+        const opt = document.createElement('option');
+        opt.value = h.hospital_id;
+        opt.textContent = h.hospital_name;
+        select.appendChild(opt);
+      }
+      select.disabled = hospitals.length === 0;
+      hint.textContent = hospitals.length
+        ? 'Only doctors at this hospital can open the care plan.'
+        : 'Your doctor verification or hospital membership is not active yet, so you cannot create or open care plans.';
+      hint.classList.toggle('text-rose-600', hospitals.length === 0);
+    }
+
+    async function authLogout() {
+      try {
+        if (typeof endVoiceCall === 'function' && koalaCall) await endVoiceCall();
+      } catch (_) { /* ignore */ }
+      try { await authApi('/auth/logout', { method: 'POST' }); } catch (_) { /* ignore */ }
+      accessToken = null;
+      authUser = null;
+      window.location.reload(); // clears all in-memory care-plan/call state
+    }
+
+    async function loadDemoAccounts() {
+      const box = document.getElementById('demoAccounts');
+      if (box.dataset.loaded) return;
+      box.dataset.loaded = '1';
+      try {
+        const { res, data } = await authApi('/meta/demo-accounts');
+        if (!res.ok || !data) return;
+        const accounts = (data.accounts || []).filter((a) => PROTOTYPE_ROLES.includes(a.role));
+        if (!accounts.length && !data.hint) return;
+        const buttons = document.getElementById('demoButtons');
+        buttons.innerHTML = '';
+        if (accounts.length) {
+          document.getElementById('demoPasswordNote').textContent = `Synthetic data. Password: ${data.password}`;
+          for (const a of accounts) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn-interactive rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100';
+            b.textContent = ROLE_LABEL[a.role];
+            b.addEventListener('click', () => {
+              document.getElementById('loginEmail').value = a.email;
+              document.getElementById('loginPassword').value = data.password;
+              setMfa(false);
+              setBox('loginError', null);
+            });
+            buttons.appendChild(b);
+          }
+        }
+        if (data.hint) {
+          const hint = document.getElementById('demoHint');
+          hint.textContent = data.hint;
+          hint.classList.remove('hidden');
+        }
+        box.classList.remove('hidden');
+      } catch (_) { /* demo accounts are optional */ }
+    }
+
+    function setBox(id, message) {
+      const el = document.getElementById(id);
+      el.classList.toggle('hidden', !message);
+      if (message instanceof Array) {
+        el.innerHTML = '';
+        const ul = document.createElement('ul');
+        ul.className = 'list-disc pl-4';
+        for (const m of message) { const li = document.createElement('li'); li.textContent = m; ul.appendChild(li); }
+        el.appendChild(ul);
+      } else {
+        el.textContent = message || '';
+      }
+    }
+
+    function setMfa(on) {
+      needMfa = on;
+      document.getElementById('loginTotpWrap').classList.toggle('hidden', !on);
+      if (!on) document.getElementById('loginTotp').value = '';
+    }
+
+    document.getElementById('loginShowPw').addEventListener('click', (e) => {
+      const pw = document.getElementById('loginPassword');
+      const show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      e.currentTarget.textContent = show ? 'Hide' : 'Show';
+      e.currentTarget.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+    document.getElementById('loginTotp').addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/[^0-9]/g, '');
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setBox('loginError', null);
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      if (!email || !password) return setBox('loginError', 'Enter your email and password.');
+      const btn = document.getElementById('loginSubmit');
+      btn.disabled = true;
+      btn.textContent = 'Signing in…';
+      try {
+        const body = { email, password };
+        if (needMfa) body.totp_code = document.getElementById('loginTotp').value;
+        const { res, data } = await authApi('/auth/login', { method: 'POST', json: body });
+        if (!res.ok) {
+          if (res.headers.get('X-MFA-Required') === 'true') {
+            setMfa(true);
+            const msg = authErrorText(data, 'MFA code required');
+            return setBox('loginError', msg === 'MFA code required' ? 'Enter the 6-digit code from your authenticator app.' : msg);
+          }
+          return setBox('loginError', authErrorText(data, 'Sign-in failed.'));
+        }
+        await enterApp(data);
+      } catch (err) {
+        setBox('loginError', err.message || 'Sign-in failed.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign in';
+      }
+    });
+
+    function renderRoleOptions() {
+      document.querySelectorAll('.role-option').forEach((b) => {
+        const active = b.dataset.role === registerRole;
+        b.setAttribute('aria-pressed', String(active));
+        b.classList.toggle('border-teal-500', active);
+        b.classList.toggle('bg-teal-50', active);
+        b.classList.toggle('ring-2', active);
+        b.classList.toggle('ring-teal-200', active);
+        b.classList.toggle('border-slate-200', !active);
+      });
+      document.getElementById('regDoctorInfo').classList.toggle('hidden', registerRole !== 'doctor');
+    }
+    document.querySelectorAll('.role-option').forEach((b) =>
+      b.addEventListener('click', () => { registerRole = b.dataset.role; renderRoleOptions(); })
+    );
+    renderRoleOptions();
+
+    document.getElementById('regPassword').addEventListener('input', (e) => {
+      const n = e.target.value.length;
+      const strength = n >= 14 ? 'Strong' : n >= 10 ? 'OK' : n ? 'Too short' : '';
+      const el = document.getElementById('regStrength');
+      el.textContent = `${strength ? `${strength} · ` : ''}min. 10 characters`;
+      el.classList.toggle('text-rose-600', strength === 'Too short');
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setBox('regError', null);
+      const fullName = document.getElementById('regName').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+      const confirm = document.getElementById('regConfirm').value;
+      const accept = document.getElementById('regAccept').checked;
+      const issues = [];
+      if (!fullName) issues.push('Enter your full name.');
+      if (!EMAIL_RE.test(email)) issues.push('Enter a valid email address.');
+      if (password.length < 10) issues.push('Password must be at least 10 characters.');
+      if (password !== confirm) issues.push('Passwords do not match.');
+      if (!accept) issues.push('Please accept the terms and data-processing consent.');
+      setBox('regIssues', issues.length ? issues : null);
+      if (issues.length) return;
+      const btn = document.getElementById('regSubmit');
+      btn.disabled = true;
+      btn.textContent = 'Creating account…';
+      try {
+        const { res, data } = await authApi('/auth/register', {
+          method: 'POST',
+          json: { email, password, full_name: fullName, role: registerRole, accept_terms: accept },
+        });
+        if (!res.ok) return setBox('regError', authErrorText(data, 'Registration failed.'));
+        await enterApp(data);
+        showToast(data.email_verified ? 'Account created. Welcome!' : 'Account created. Check your email to verify it.', 'success');
+      } catch (err) {
+        setBox('regError', err.message || 'Registration failed.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Create account';
+      }
+    });
+
+    // Restore an existing session from the refresh cookie, otherwise show Login.
+    window.addEventListener('DOMContentLoaded', async () => {
+      const restored = await refreshSession();
+      if (restored) {
+        try {
+          return await enterApp(restored);
+        } catch (_) { /* role not allowed: fall through to login */ }
+      }
+      showAuthScreen('login');
+    });
+  </script>
+  <script>
     let currentSessionId = null;
     let currentCarePlan = null;
     let koalaCall = null;
@@ -907,7 +1366,7 @@
       hideParseAlert();
       try {
         setParsingState(true, 'Loading sample hospital discharge summary...', 'info');
-        const sampleRes = await fetch('/api/sample');
+        const sampleRes = await authFetch('/api/sample');
         if (!sampleRes.ok) throw new Error('Could not fetch sample discharge summary.');
         const sampleData = await sampleRes.json();
         dischargeText.value = sampleData.sample_text;
@@ -951,6 +1410,9 @@
       if (hasText) {
         formData.append('text', dischargeText.value.trim());
       }
+      if (authUser && authUser.role === 'doctor') {
+        formData.append('hospital_id', document.getElementById('doctorHospitalSelect').value || '');
+      }
 
       const isImageUpload = hasFile && ((fileInput.files[0].type && fileInput.files[0].type.startsWith('image/')) || /\.(png|jpe?g|webp)$/i.test(fileInput.files[0].name));
       setParsingState(
@@ -961,7 +1423,7 @@
         'info'
       );
       try {
-        const res = await fetch('/api/parse', {
+        const res = await authFetch('/api/parse', {
           method: 'POST',
           body: formData,
         });
@@ -1198,7 +1660,7 @@
     async function pollSessionStatus() {
       if (!currentSessionId) return;
       try {
-        const res = await fetch(`/api/session/${encodeURIComponent(currentSessionId)}/status`);
+        const res = await authFetch(`/api/session/${encodeURIComponent(currentSessionId)}/status`);
         if (!res.ok) return;
         const data = await res.json();
 
@@ -1320,7 +1782,7 @@
       const customTunnelUrl = (document.getElementById('tunnelOverrideInput')?.value || '').trim();
 
       try {
-        const res = await fetch('/api/start-call', {
+        const res = await authFetch('/api/start-call', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
