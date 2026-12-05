@@ -543,9 +543,29 @@
                 </p>
               </div>
 
-              <!-- Voice Error / LiveKit URL Helper Box -->
+              <!-- Voice Error / Tunnel Helper Box -->
               <div id="voiceErrorBox" class="mt-3 hidden rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900">
                 <p id="voiceErrorText" class="font-medium"></p>
+                <div id="tunnelOverrideWrap" class="mt-2.5 hidden space-y-2 border-t border-rose-200/70 pt-2.5">
+                  <label for="tunnelOverrideInput" class="block font-semibold text-rose-950">
+                    Paste your active tunnel URL (from <code class="rounded bg-white/80 px-1">cloudflared tunnel --url http://127.0.0.1:8000</code>):
+                  </label>
+                  <div class="flex gap-2">
+                    <input
+                      id="tunnelOverrideInput"
+                      type="url"
+                      placeholder="https://your-new-tunnel.trycloudflare.com"
+                      class="w-full rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onclick="startVoiceCall(event)"
+                      class="btn-interactive shrink-0 rounded-lg bg-teal-600 px-3 py-1.5 font-semibold text-white hover:bg-teal-700"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                </div>
                 <div id="livekitOverrideWrap" class="mt-2.5 hidden space-y-2">
                   <label for="livekitOverrideInput" class="block font-semibold text-rose-950">
                     Paste your LiveKit WebSocket URL (wss://...):
@@ -1106,13 +1126,15 @@
       document.getElementById('micDot').className = `h-2 w-2 rounded-full ${colorClass}`;
     }
 
-    function showVoiceError(message, showLivekitInput = false) {
+    function showVoiceError(message, showLivekitInput = false, showTunnelInput = false) {
       const box = document.getElementById('voiceErrorBox');
       const text = document.getElementById('voiceErrorText');
       const lkWrap = document.getElementById('livekitOverrideWrap');
+      const tunnelWrap = document.getElementById('tunnelOverrideWrap');
       text.textContent = message;
       box.classList.remove('hidden');
       lkWrap.classList.toggle('hidden', !showLivekitInput);
+      tunnelWrap.classList.toggle('hidden', !showTunnelInput);
     }
 
     async function handleTalkButtonClick() {
@@ -1295,6 +1317,7 @@
       setMicStatus('Requesting mic...', 'bg-amber-400');
 
       const customLivekitUrl = (document.getElementById('livekitOverrideInput')?.value || '').trim();
+      const customTunnelUrl = (document.getElementById('tunnelOverrideInput')?.value || '').trim();
 
       try {
         const res = await fetch('/api/start-call', {
@@ -1304,12 +1327,14 @@
             session_id: currentSessionId,
             patient_name: currentCarePlan?.patient_name || 'Patient',
             livekit_url: customLivekitUrl || null,
+            public_base_url: customTunnelUrl || null,
           }),
         });
         const data = await res.json();
         if (!res.ok) {
           const detail = data.detail || 'Failed to initiate Hey Koala call.';
-          throw new Error(detail);
+          const needsTunnel = detail.toLowerCase().includes('public_base_url') || detail.toLowerCase().includes('tunnel');
+          throw Object.assign(new Error(detail), { needsTunnelUrl: needsTunnel });
         }
 
         document.getElementById('roomNameText').textContent = data.room_name || '—';
@@ -1379,7 +1404,7 @@
         showToast('Voice call connected! Say hello to Koala.', 'success');
       } catch (err) {
         cleanupCallUI('Connection Failed', 'See details below');
-        showVoiceError(err.message || 'Could not join voice room', false);
+        showVoiceError(err.message || 'Could not join voice room', false, Boolean(err.needsTunnelUrl));
         showToast(err.message || 'Voice call failed', 'error');
       } finally {
         isConnectingCall = false;

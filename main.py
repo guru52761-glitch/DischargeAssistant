@@ -95,6 +95,7 @@ class StartCallRequest(BaseModel):
     session_id: str
     patient_name: str | None = None
     livekit_url: str | None = None
+    public_base_url: str | None = None
 
 
 class KoalaWebhookPayload(BaseModel):
@@ -111,7 +112,30 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+ACTIVE_PUBLIC_BASE_URL: str | None = None
+
+
+def _extract_tunnel_url_from_request(request: Request | None) -> str | None:
+    if request is None:
+        return None
+    fwd_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").strip()
+    if not fwd_host:
+        return None
+    host_only = fwd_host.split(":")[0].lower()
+    if host_only in ("localhost", "127.0.0.1", "0.0.0.0", "testserver", ""):
+        return None
+    fwd_proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+    if host_only.endswith((".trycloudflare.com", ".ngrok-free.app", ".ngrok.io", ".ngrok.app")):
+        fwd_proto = "https"
+    return f"{fwd_proto}://{fwd_host}".rstrip("/")
+
+
 def _get_public_base_url(request: Request | None = None) -> str:
+    tunnel_from_req = _extract_tunnel_url_from_request(request)
+    if tunnel_from_req:
+        return tunnel_from_req
+    if ACTIVE_PUBLIC_BASE_URL:
+        return ACTIVE_PUBLIC_BASE_URL
     load_dotenv(override=True)
     configured = (os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
     if configured:
@@ -597,12 +621,18 @@ async def start_voice_call(payload: StartCallRequest, request: Request) -> dict[
             detail="Session not found. Please parse a discharge summary first.",
         )
 
+    global ACTIVE_PUBLIC_BASE_URL
+
     patient_name = (
         (payload.patient_name or "").strip()
         or session["care_plan"].get("patient_name")
         or "Patient"
     )
-    public_base_url = _get_public_base_url(request)
+    override_base = (payload.public_base_url or "").strip().rstrip("/")
+    if override_base:
+        public_base_url = override_base
+    else:
+        public_base_url = _get_public_base_url(request)
     webhook_url = f"{public_base_url}/api/koala/config"
 
     if not any(h in public_base_url for h in ("localhost", "127.0.0.1")):
@@ -614,8 +644,7 @@ async def start_voice_call(payload: StartCallRequest, request: Request) -> dict[
                     status_code=502,
                     detail=(
                         f"Your PUBLIC_BASE_URL tunnel ({public_base_url}) returned HTTP {tunnel_resp.status_code}. "
-                        "Hey Koala cannot reach /api/koala/config over a dead tunnel, which causes the call to drop immediately. "
-                        "Start a fresh tunnel and update PUBLIC_BASE_URL in .env."
+                        "Run `cloudflared tunnel --url http://127.0.0.1:8000` in PowerShell, then paste the new https:// URL below (or open that URL directly)."
                     ),
                 )
         except httpx.HTTPError as exc:
@@ -623,9 +652,12 @@ async def start_voice_call(payload: StartCallRequest, request: Request) -> dict[
                 status_code=502,
                 detail=(
                     f"Your PUBLIC_BASE_URL tunnel ({public_base_url}) is unreachable ({exc}). "
-                    "Hey Koala needs a live public HTTPS tunnel to reach /api/koala/config, otherwise the call cancels in <1 second."
+                    "Run `cloudflared tunnel --url http://127.0.0.1:8000` in PowerShell, then paste the new https:// URL below."
                 ),
             ) from exc
+
+    if override_base:
+        ACTIVE_PUBLIC_BASE_URL = override_base
 
     webcall_body = {
         "participant_name": patient_name,
