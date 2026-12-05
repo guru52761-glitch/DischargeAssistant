@@ -1,9 +1,8 @@
 # Environment Setup — Discharge Assistant AI
 
-> **Status:** no application code exists yet, so none of the commands below can run
-> today. This file defines the target environment. Phase 1 of the roadmap creates the
-> files it refers to (`.env.example`, `docker-compose.yml`, `backend/pyproject.toml`,
-> `frontend/package.json`). Once they exist, update this file with the exact commands.
+> **Status:** the code exists and these commands work. SQLite is the zero-config dev
+> default; PostgreSQL is optional via `docker compose`. Commands below were verified on
+> Linux with Python 3.11+ and Node 20+. Windows uses `.venv/Scripts/activate`.
 
 ---
 
@@ -94,32 +93,69 @@ it to `.env` locally. `.env` is git-ignored.
 
 The frontend **never** receives `HEYKOALA_API_KEY`, `LLM_API_KEY`, or any other secret.
 
-## 4. Local setup (target procedure, once Phase 1 exists)
+## 4. Local setup
+
+### Fast path (single command)
 
 ```bash
-# 1. Database
-docker compose up -d postgres
-
-# 2. Backend
-cd backend
-python -m venv .venv
-source .venv/Scripts/activate      # Windows Git Bash; use .venv/bin/activate on macOS/Linux
-pip install -e ".[dev]"
-cp ../.env.example ../.env         # then fill in values
-alembic upgrade head
-uvicorn app.main:app --reload --port 8000
-
-# 3. Pipeline worker (separate terminal)
-python -m app.pipeline.worker
-
-# 4. Frontend (separate terminal)
-cd frontend
-npm install
-npm run dev                        # http://localhost:5173
+cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]" && cd ..
+cd frontend && npm install && cd ..
+cp .env.example .env
+make dev            # or: python3 scripts/dev.py
 ```
 
-Verify: `GET http://localhost:8000/api/v1/healthz` returns OK, and the FastAPI docs open at
-`http://localhost:8000/docs`.
+`scripts/dev.py` starts the API on `:8000`, waits for `/api/v1/healthz`, then starts Vite
+on `:5180` (proxy `/api` → `:8000`). It seeds synthetic demo data and prints the demo
+logins, which also appear on the sign-in page. Open **http://localhost:5180**.
+
+### Manual path
+
+```bash
+# 0. Optional: PostgreSQL instead of SQLite
+docker compose up -d postgres
+# set DATABASE_URL=postgresql+psycopg://discharge:discharge@localhost:5432/discharge
+# and pip install -e "backend[psycopg]", then `cd backend && alembic upgrade head`
+
+# 1. Backend (tables are created automatically on boot; synthetic demo seeded in development)
+cd backend
+. .venv/bin/activate
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+# 2. Pipeline worker (optional — uploads also process in a background thread in dev)
+python -m app.pipeline.worker
+
+# 3. Frontend
+cd frontend
+npm run dev
+```
+
+Verify: `GET http://localhost:8000/api/v1/healthz` returns OK, the FastAPI docs open at
+`http://localhost:8000/docs`, and the web app at `http://localhost:5180`.
+
+### Demo accounts (development seed)
+
+| Role | Email | Password |
+|------|-------|----------|
+| Patient | `patient@demo.dischargeassistant.app` | `DemoClinic2026!` |
+| Doctor | `doctor@demo.dischargeassistant.app` | `DemoClinic2026!` |
+| Hospital admin | `hospital@demo.dischargeassistant.app` | `DemoClinic2026!` |
+| Platform admin | `platform@demo.dischargeassistant.app` | `DemoClinic2026!` |
+
+The patient account comes with one synthetic discharge PDF that has already been through
+the pipeline: most items are verified and one is flagged for doctor review, so the full
+"flag → review → publish" demo path works out of the box.
+
+### Scripts
+
+| Command | What it does |
+|---------|--------------|
+| `make dev` / `python3 scripts/dev.py` | Backend + frontend with health checks |
+| `make backend` / `make frontend` | One side only |
+| `make worker` | Polling pipeline worker |
+| `make test` | `pytest` + `vitest` |
+| `make lint` | `ruff check` + `tsc --noEmit` |
+| `make migrate` | Alembic upgrade (PostgreSQL) |
+| `make seed` | Idempotent synthetic demo seed |
 
 ## 5. Local voice testing
 

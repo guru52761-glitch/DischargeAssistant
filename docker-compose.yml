@@ -1,0 +1,23 @@
+# Local PostgreSQL for development. The app defaults to SQLite (zero config);
+# set DATABASE_URL=postgresql+psycopg://discharge:discharge@localhost:5432/discharge in .env
+# to use this instead.
+services:
+  postgres:
+    image: postgres:16
+    container_name: discharge-postgres
+    environment:
+      POSTGRES_USER: discharge
+      POSTGRES_PASSWORD: discharge
+      POSTGRES_DB: discharge
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U discharge"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

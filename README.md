@@ -3,7 +3,7 @@
 > Making hospital discharge instructions simple, clear and actionable.
 > *Simplifying healthcare, one discharge at a time.*
 
-**Status:** Documentation and design phase. No application code yet.
+**Status:** Working MVP (Phases 1–5 of the roadmap implemented). Synthetic demo data only.
 **Context:** IGNITE 2.0 Innovation Competition · Track 02 – LOKI · PES College of
 Engineering, Mandya · 14 December 2026.
 **Disclaimer:** Proposed platform. No proven clinical outcomes are claimed.
@@ -98,7 +98,23 @@ React + Tailwind CSS · Python + FastAPI · LLM API + agent orchestration ·
 Tesseract or PaddleOCR + PyMuPDF · PostgreSQL · Web Push Notifications ·
 HeyKoala voice (Web Call API + `@heykoalaai/client`).
 
-## 6. Documentation
+## 6. Running the app
+
+```bash
+# one-time setup
+cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]" && cd ..
+cd frontend && npm install && cd ..
+cp .env.example .env
+
+# start everything (API :8000 + web :5180), then open http://localhost:5180
+make dev            # or: python3 scripts/dev.py
+```
+
+Demo accounts (development only) are listed on the sign-in page and can be filled in with one
+click. All seeded documents are **synthetic**. See [SETUP.md](SETUP.md) for PostgreSQL, OCR,
+voice and production notes, and [backend/README.md](backend/README.md) for the API map.
+
+## 7. Documentation
 
 | Document | Contents |
 |----------|----------|
@@ -112,7 +128,7 @@ HeyKoala voice (Web Call API + `@heykoalaai/client`).
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow, conventions, testing strategy |
 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Phased roadmap |
 
-## 7. Pilot and business model
+## 8. Pilot and business model
 
 - **Pilot path:** start with anonymized sample discharge documents and clinician-reviewed outputs.
 - **Expected impact:** better understanding, clearer medication awareness, easier

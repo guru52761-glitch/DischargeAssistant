@@ -7,16 +7,35 @@ phase until the previous phase's exit criteria are met, unless the team decides 
 (Phases 1–4, with a reduced Phase 2) is the priority for that date. Phases 5+ can be
 demoed as early previews if time allows.
 
-| Phase | Name | Outcome |
-|-------|------|---------|
-| 0 | Documentation & design | This doc set ✅ |
-| 1 | Foundations | Repo skeleton, DB, auth, upload, CI |
-| 2 | Hospital & doctor verification | Verified organizations and clinicians |
-| 3 | Document pipeline + five agents | Upload → verified, traceable items |
-| 4 | Patient dashboard, review & reminders | The usable recovery plan |
-| 5 | Patient assistant: text + voice | Grounded Q&A, HeyKoala voice calls |
-| 6 | Hardening & pilot | Security review, evaluation, anonymized pilot |
-| 7 | Future scope | Multilingual, integrations, mobile, templates |
+| Phase | Name | Outcome | Status |
+|-------|------|---------|--------|
+| 0 | Documentation & design | This doc set | ✅ |
+| 1 | Foundations | Repo skeleton, DB, auth, upload | ✅ implemented |
+| 2 | Hospital & doctor verification | Verified organizations and clinicians | ✅ implemented |
+| 3 | Document pipeline + five agents | Upload → verified, traceable items | ✅ implemented (deterministic baseline + LLM hook) |
+| 4 | Patient dashboard, review & reminders | The usable recovery plan | ✅ implemented |
+| 5 | Patient assistant: text + voice | Grounded Q&A, HeyKoala voice calls | ✅ code complete; live voice needs HeyKoala credentials |
+| 6 | Hardening & pilot | Security review, evaluation, anonymized pilot | ⏳ next |
+| 7 | Future scope | Multilingual, integrations, mobile, templates | ⏳ future |
+
+### Implementation notes (Phases 1–5)
+
+- **Dev database:** SQLite by default so the app runs with no services; PostgreSQL is
+  supported via `DATABASE_URL` (`docker compose up -d postgres`). UUIDs are stored as
+  strings and enums as text for cross-engine parity; PostgreSQL `ENUM` types from
+  `DATABASE_SCHEMA.md` can be introduced when the deployment target is fixed.
+- **Document LLM:** `LLM_PROVIDER=mock` (default) uses the deterministic agents
+  (section detection, med-line parser, `frequency_map`, glossary simplification,
+  verification gate). `LLM_PROVIDER=openai-compatible` + `LLM_BASE_URL`/`LLM_MODEL`
+  adds LLM refinement and the simplification-drift cross-check; span validation rejects
+  any fabricated item before it can persist.
+- **Voice:** full backend (webCall, per-call webhook secret, tool tokens, read-only
+  tools, call events) and the `@heykoalaai/client` wrapper are implemented; set
+  `HEYKOALA_API_KEY`, `VOICE_ENABLED=true`, `PUBLIC_BASE_URL=<tunnel>` to exercise it.
+- **Reminders:** rows are created on publish; Web Push delivery needs VAPID keys.
+  Payloads are PHI-free by design.
+- **Golden set / red-team evaluation:** the harness and 20-document corpus are still
+  Phase 6 work.
 
 ---
 

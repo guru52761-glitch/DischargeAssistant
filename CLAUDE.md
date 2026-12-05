@@ -22,10 +22,17 @@ document**.
 
 ## 2. Current repository status
 
-**Documentation only. No application code exists yet.**
-Do not scaffold or implement application code unless the user explicitly asks for it
-in the current session. When implementation starts, follow `DEVELOPMENT_ROADMAP.md`
-phase by phase.
+**Working MVP.** Phases 1–5 of `DEVELOPMENT_ROADMAP.md` are implemented:
+
+- `backend/` — FastAPI, SQLAlchemy, five-agent pipeline, review, chat, voice webhooks,
+  AES-256-GCM encrypted storage, JWT + Argon2id auth, pytest suite.
+- `frontend/` — React + Tailwind SPA (patient dashboard, source-highlighted plan,
+  assistant, doctor review, hospital console, admin verification queue).
+- `scripts/dev.py` + `Makefile` — one-command local environment with synthetic seed data.
+
+Everything runs with `make dev`. LLM/OCR/voice are swappable and default to offline-safe
+implementations (`LLM_PROVIDER=mock`, deterministic agents) so no external call is needed
+for the core demo. Voice needs `HEYKOALA_API_KEY` + a public HTTPS tunnel (SETUP.md §5).
 
 ## 3. Documentation map
 
@@ -112,5 +119,12 @@ Do not add frameworks outside this list without asking the user.
 
 ## 8. Commands
 
-No build, run, or test commands exist yet. When Phase 1 creates them, record them
-here and in `SETUP.md`.
+```bash
+make dev            # backend :8000 + frontend :5180 (health-checked)
+make test           # backend pytest + frontend vitest
+make lint           # ruff + tsc --noEmit
+make worker         # pipeline worker (optional; uploads also process inline)
+make migrate        # alembic upgrade head (PostgreSQL deployments)
+make seed           # idempotent synthetic demo seed
+```
+Backend tests: `cd backend && .venv/bin/pytest`. Frontend: `cd frontend && npm test`.

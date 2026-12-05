@@ -1,8 +1,7 @@
 # Folder Structure — Discharge Assistant AI
 
-Status: *proposed* target layout. Today the repository contains only the Markdown
-documentation at the root. Create directories as each roadmap phase needs them. Do not
-create empty placeholder trees ahead of time.
+Status: **implemented** (Phases 1–5). The tree below matches the code, with the
+differences listed after it.
 
 ```
 DischargeAssistant/
@@ -111,6 +110,17 @@ DischargeAssistant/
         ├── lib/
         └── tests/
 ```
+
+### Implemented deviations from the tree above
+
+| Planned | Implemented as | Why |
+|---|---|---|
+| `frontend/src/features/landing/` | `LandingPage`, `LoginPage`, `RegisterPage` | Public marketing + auth screens |
+| `backend/app/db/models/` (package) | `backend/app/db/models.py` (single module) | One place to see the whole schema |
+| `backend/app/api/routers/hospitals.py`, `doctors.py` | `hospitals.py` holds both; `hospital_data.py` holds hospital-admin document views | Fewer files, same boundaries |
+| `backend/migrations/` | `migrations/` + `alembic.ini`; dev boot uses `create_all` | SQLite dev default; Alembic for PostgreSQL |
+| `frontend/public/service-worker.js` | present | Web Push handling |
+| — | `scripts/dev.py`, `Makefile`, `backend/README.md` | One-command environment |
 
 ## Placement rules
 
