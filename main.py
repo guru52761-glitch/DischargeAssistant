@@ -92,6 +92,7 @@ class StartCallRequest(BaseModel):
 
     session_id: str
     patient_name: str | None = None
+    livekit_url: str | None = None
 
 
 class KoalaWebhookPayload(BaseModel):
@@ -109,6 +110,7 @@ def _utc_now_iso() -> str:
 
 
 def _get_public_base_url(request: Request | None = None) -> str:
+    load_dotenv(override=True)
     configured = (os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
     if configured:
         return configured
@@ -396,9 +398,20 @@ async def parse_discharge_summary(
         if filename_lower.endswith(".pdf") or file.content_type == "application/pdf":
             try:
                 reader = PdfReader(io.BytesIO(raw_bytes))
-                pdf_text = "\n".join(
-                    (page.extract_text() or "").strip() for page in reader.pages
-                ).strip()
+                if reader.is_encrypted:
+                    try:
+                        reader.decrypt("")
+                    except Exception:
+                        pass
+                page_texts: list[str] = []
+                for page in reader.pages:
+                    try:
+                        txt = (page.extract_text() or "").strip()
+                        if txt:
+                            page_texts.append(txt)
+                    except Exception:
+                        continue
+                pdf_text = "\n".join(page_texts).strip()
             except Exception as exc:
                 logger.exception("Failed to read PDF file")
                 raise HTTPException(
@@ -407,7 +420,7 @@ async def parse_discharge_summary(
             if not pdf_text:
                 raise HTTPException(
                     status_code=400,
-                    detail="No selectable text found in PDF. Please paste the text instead.",
+                    detail="No selectable text found in this PDF (it may be a scanned image). Please paste the discharge text below or use Load Sample.",
                 )
             extracted_parts.append(pdf_text)
         else:
@@ -489,6 +502,28 @@ async def start_voice_call(payload: StartCallRequest, request: Request) -> dict[
     public_base_url = _get_public_base_url(request)
     webhook_url = f"{public_base_url}/api/koala/config"
 
+    if not any(h in public_base_url for h in ("localhost", "127.0.0.1")):
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                tunnel_resp = await client.get(f"{public_base_url}/api/health")
+            if tunnel_resp.status_code >= 400:
+                raise HTTPException(
+                    status_code=502,
+                    detail=(
+                        f"Your PUBLIC_BASE_URL tunnel ({public_base_url}) returned HTTP {tunnel_resp.status_code}. "
+                        "Hey Koala cannot reach /api/koala/config over a dead tunnel, which causes the call to drop immediately. "
+                        "Start a fresh tunnel and update PUBLIC_BASE_URL in .env."
+                    ),
+                )
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    f"Your PUBLIC_BASE_URL tunnel ({public_base_url}) is unreachable ({exc}). "
+                    "Hey Koala needs a live public HTTPS tunnel to reach /api/koala/config, otherwise the call cancels in <1 second."
+                ),
+            ) from exc
+
     webcall_body = {
         "participant_name": patient_name,
         "participant_identity": f"patient-{payload.session_id}",
@@ -544,16 +579,32 @@ async def start_voice_call(payload: StartCallRequest, request: Request) -> dict[
         inner.get("livekit_url")
         or inner.get("url")
         or inner.get("ws_url")
+        or inner.get("livekit_ws_url")
+        or inner.get("server_url")
         or data.get("livekit_url")
         or data.get("url")
         or data.get("ws_url")
+        or data.get("livekit_ws_url")
+        or data.get("server_url")
+        or (payload.livekit_url or "").strip()
         or (os.getenv("LIVEKIT_URL") or "").strip()
+        or "wss://eu-heykoala-c5eadreu.livekit.cloud"
     )
 
-    if not token or not livekit_url:
+    if not token:
         raise HTTPException(
             status_code=502,
-            detail="Hey Koala /webCall response was missing LiveKit token or WebSocket URL.",
+            detail="Hey Koala /webCall response did not include a LiveKit access token.",
+        )
+
+    if not livekit_url:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Hey Koala /webCall returned a room token, but no LiveKit WebSocket URL (wss://...) "
+                "and LIVEKIT_URL is empty in .env. Enter your LiveKit wss:// URL below or add "
+                "LIVEKIT_URL=wss://your-project.livekit.cloud to .env."
+            ),
         )
 
     session["call_status"] = "connecting"
@@ -605,72 +656,119 @@ async def koala_agent_config(request: Request) -> JSONResponse:
 
     config_response = {
         "system_prompt": _build_agent_system_prompt(session_id or "unknown", care_plan),
+        "model_type": "standard",
         "first_message": (
             f"Hello {patient_name}! I'm Koala, your Discharge Assistant. "
             "I have your hospital care plan right here in front of me. "
             "How are you feeling today, and which medicine or recovery instruction can I help explain?"
         ),
+        "uninterruptible_greeting": False,
+        "stt_config": {
+            "provider": "sarvam",
+            "config": {
+                "model": "saaras:v3",
+                "language": "en-IN",
+            },
+        },
+        "llm_config": {
+            "provider": "inference",
+            "config": {
+                "model": "openai/gpt-5.4-mini",
+                "temperature": 0.4,
+            },
+        },
+        "tts_config": {
+            "provider": "sarvam",
+            "config": {
+                "model": "bulbul:v3",
+                "target_language_code": "en-IN",
+                "speaker": "shubh",
+            },
+        },
+        "vad_config": {
+            "min_silence_duration": 0.55,
+            "activation_threshold": 0.5,
+            "min_speech_duration": 0.05,
+            "prefix_padding_duration": 0.5,
+            "min_endpointing_delay": 0.3,
+            "max_endpointing_delay": 1.5,
+            "min_interruption_duration": 0.5,
+            "min_interruption_words": 0,
+            "resume_false_interruption": True,
+            "false_interruption_timeout": 0.9,
+        },
         "thinking_sound": True,
         "background_sound": False,
         "max_call_duration": 480,
         "call_event_webhook": {
             "webhook_url": f"{public_base_url}/api/koala/events",
+            "call_events": [
+                "room_started",
+                "room_finished",
+                "participant_joined",
+                "participant_left",
+            ],
         },
         "tools": [
             {
-                "type": "webhook",
                 "name": "ask_care_plan_advisor",
                 "description": (
                     "Verify detailed medication schedules, food instructions, or diet/activity "
                     "questions strictly against the patient's hospital discharge summary."
                 ),
-                "url": f"{public_base_url}/api/tools/advisor",
                 "method": "POST",
+                "url": f"{public_base_url}/api/tools/advisor",
                 "headers": {"Content-Type": "application/json"},
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "session_id": {
-                            "type": "string",
-                            "description": f"The active patient session ID ({session_id}).",
-                        },
-                        "question": {
-                            "type": "string",
-                            "description": "The specific question about medications, food, or activity.",
-                        },
+                "parameters": [
+                    {
+                        "name": "session_id",
+                        "type": "string",
+                        "description": f"The active patient session ID ({session_id}).",
+                        "required": True,
+                        "location": "body",
                     },
-                    "required": ["session_id", "question"],
-                },
+                    {
+                        "name": "question",
+                        "type": "string",
+                        "description": "The specific question about medications, food, or activity.",
+                        "required": True,
+                        "location": "body",
+                    },
+                ],
             },
             {
-                "type": "webhook",
                 "name": "flag_emergency_symptom",
                 "description": (
                     "Immediately log an urgent red-flag emergency symptom reported by the patient "
                     "so their care screen flashes an Urgent Care Alert."
                 ),
-                "url": f"{public_base_url}/api/tools/red-flag",
                 "method": "POST",
+                "url": f"{public_base_url}/api/tools/red-flag",
                 "headers": {"Content-Type": "application/json"},
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "session_id": {
-                            "type": "string",
-                            "description": f"The active patient session ID ({session_id}).",
-                        },
-                        "symptom": {
-                            "type": "string",
-                            "description": "The urgent symptom reported by the patient.",
-                        },
-                        "severity": {
-                            "type": "string",
-                            "enum": ["high", "critical"],
-                            "description": "Urgency level of the reported symptom.",
-                        },
+                "parameters": [
+                    {
+                        "name": "session_id",
+                        "type": "string",
+                        "description": f"The active patient session ID ({session_id}).",
+                        "required": True,
+                        "location": "body",
                     },
-                    "required": ["session_id", "symptom", "severity"],
-                },
+                    {
+                        "name": "symptom",
+                        "type": "string",
+                        "description": "The urgent symptom reported by the patient.",
+                        "required": True,
+                        "location": "body",
+                    },
+                    {
+                        "name": "severity",
+                        "type": "string",
+                        "description": "Urgency level of the reported symptom.",
+                        "required": True,
+                        "enum": ["high", "critical"],
+                        "location": "body",
+                    },
+                ],
             },
         ],
     }
@@ -811,7 +909,7 @@ async def koala_call_events(request: Request) -> dict[str, Any]:
         session["call_events"].append(event_record)
         session["last_event"] = event_record
         lower_ev = event_name.lower()
-        if any(word in lower_ev for word in ("end", "completed", "hangup", "disconnected")):
+        if any(word in lower_ev for word in ("end", "finished", "completed", "hangup", "disconnected", "left")):
             session["call_status"] = "ended"
         elif any(word in lower_ev for word in ("start", "connected", "active", "joined")):
             session["call_status"] = "active"
