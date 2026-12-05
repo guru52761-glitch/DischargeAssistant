@@ -1,0 +1,842 @@
+"""Discharge Assistant backend by Team Zerotrace for ForgeX 2026."""
+
+from __future__ import annotations
+
+import io
+import json
+import logging
+import os
+import re
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import httpx
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from openai import AsyncOpenAI
+from pydantic import BaseModel, ConfigDict
+from pypdf import PdfReader
+
+load_dotenv()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("discharge_assistant")
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "anthropic/claude-haiku-5.5")
+HEYKOALA_BASE_URL = "https://worker.heykoala.ai"
+
+SAMPLE_DISCHARGE_SUMMARY = """APOLLO SPECIALTY HOSPITAL — BENGALURU
+DISCHARGE SUMMARY (INPATIENT DEPARTMENT - GENERAL SURGERY)
+
+Patient Name: Aarav Sharma | Age/Sex: 34 Yrs / Male | UHID: ASH-2026-88412
+Admission Date: 01-12-2026 | Discharge Date: 05-12-2026
+Consultant: Dr. Kavita Rao (MS, General & Laparoscopic Surgery)
+
+Primary Diagnosis:
+Acute Uncomplicated Appendicitis — Status Post Laparoscopic Appendectomy (02-12-2026).
+
+Hospital Course:
+Patient presented with RIF pain, low-grade fever, and leukocytosis. Underwent emergency 3-port laparoscopic appendectomy under GA. Intra-op findings: inflamed turgid appendix without perforation. Post-op course uneventful; afebrile, tolerating soft oral diet, passing flatus and stools normally. Port sites clean and dry. Discharged in hemodynamically stable condition.
+
+Discharge Medications:
+1. Tab. Augmentin 625 mg (Amoxicillin + Clavulanic Acid) — 1 tab BD post-prandial x 5 days (for surgical prophylaxis/infection control).
+2. Tab. Zerodol-SP (Aceclofenac 100mg + Paracetamol 325mg + Serratiopeptidase 15mg) — 1 tab BD after food x 5 days (for post-op pain and swelling).
+3. Tab. Pan-D (Pantoprazole 40mg + Domperidone 30mg SR) — 1 cap OD empty stomach before breakfast x 7 days (gastric protection).
+4. Tab. Dolo 650 mg (Paracetamol) — 1 tab SOS if fever > 100 F or breakthrough pain (max 3 tabs/day).
+5. Syp. Cremaffin Plus — 15 ml HS with warm water if constipated.
+
+Diet & Activity Instructions:
+- Soft, bland, high-fiber home-cooked diet for 7 days; avoid spicy, oily, and carbonated foods.
+- Oral hydration >= 2.5 liters/day.
+- Keep surgical port-site dressings dry for 48 hours; gentle sponge bath only until suture review.
+- Short gentle walks indoors encouraged; strictly avoid heavy lifting (> 5 kg), strenuous exercise, and driving for 14 days.
+
+Red-Flag Warning Signs (Return to ER Immediately):
+- Persistent high fever (> 101 F / 38.3 C) or chills.
+- Severe or worsening abdominal pain, rigid abdomen, or persistent vomiting.
+- Redness, swelling, warmth, foul-smelling discharge, or active bleeding from port sites.
+- Chest pain, severe shortness of breath, dizziness, or fainting.
+- Inability to pass urine or stool for > 48 hours.
+
+Follow-Up:
+Review with Dr. Kavita Rao in General Surgery OPD on 12-12-2026 at 10:30 AM for wound inspection and staple/suture removal. Carry this summary and CBC report if repeated.
+"""
+
+# In-memory session store keyed by session_id.
+SESSION_STORE: dict[str, dict[str, Any]] = {}
+LATEST_SESSION_ID: str | None = None
+
+app = FastAPI(
+    title="Discharge Assistant — Team Zerotrace",
+    description="ForgeX 2026 post-discharge plain-language care planner and Hey Koala Voice AI assistant.",
+    version="1.0.0",
+)
+
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+class StartCallRequest(BaseModel):
+    """Payload to start a Hey Koala Web Call."""
+
+    session_id: str
+    patient_name: str | None = None
+
+
+class KoalaWebhookPayload(BaseModel):
+    """Flexible payload for Hey Koala agent configuration webhook."""
+
+    model_config = ConfigDict(extra="allow")
+
+    room_name: str | None = None
+    phone_number: str | None = None
+    metadata: dict[str, Any] | str | None = None
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _get_public_base_url(request: Request | None = None) -> str:
+    configured = (os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
+    if configured:
+        return configured
+    if request is not None:
+        return str(request.base_url).rstrip("/")
+    return "http://localhost:8000"
+
+
+def _get_openrouter_client() -> AsyncOpenAI:
+    api_key = (os.getenv("OPENROUTER_API_KEY") or "").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="OPENROUTER_API_KEY is not configured in .env.",
+        )
+    return AsyncOpenAI(
+        base_url=OPENROUTER_BASE_URL,
+        api_key=api_key,
+        default_headers={
+            "HTTP-Referer": _get_public_base_url(),
+            "X-Title": "Discharge Assistant by Team Zerotrace",
+        },
+    )
+
+
+def _extract_json_object(raw_text: str) -> dict[str, Any]:
+    """Parse strict JSON from an LLM response, stripping optional markdown fences."""
+    cleaned = raw_text.strip()
+    fence_match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, flags=re.DOTALL)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+    else:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end != -1 and end > start:
+            cleaned = cleaned[start : end + 1]
+    return json.loads(cleaned)
+
+
+def _normalize_care_plan(parsed: dict[str, Any]) -> dict[str, Any]:
+    """Normalize parsed LLM JSON so frontend and voice agent always receive consistent fields."""
+    meds_raw = parsed.get("medications")
+    medications: list[dict[str, str]] = []
+    if isinstance(meds_raw, list):
+        for item in meds_raw:
+            if isinstance(item, dict):
+                medications.append(
+                    {
+                        "name": str(item.get("name") or "Unnamed medication").strip(),
+                        "dosage": str(item.get("dosage") or "As prescribed").strip(),
+                        "timing": str(item.get("timing") or "As directed").strip(),
+                        "food_instructions": str(
+                            item.get("food_instructions") or "Follow label instructions"
+                        ).strip(),
+                        "purpose": str(
+                            item.get("purpose") or "Prescribed recovery medication"
+                        ).strip(),
+                    }
+                )
+
+    diet_raw = parsed.get("diet_and_activity")
+    diet_and_activity = (
+        [str(x).strip() for x in diet_raw if str(x).strip()]
+        if isinstance(diet_raw, list)
+        else ([str(diet_raw).strip()] if diet_raw else [])
+    )
+
+    flags_raw = parsed.get("red_flag_symptoms")
+    red_flag_symptoms = (
+        [str(x).strip() for x in flags_raw if str(x).strip()]
+        if isinstance(flags_raw, list)
+        else ([str(flags_raw).strip()] if flags_raw else [])
+    )
+
+    follow_up_raw = parsed.get("follow_up")
+    if isinstance(follow_up_raw, dict):
+        follow_up = {
+            "doctor": str(follow_up_raw.get("doctor") or "Attending Physician").strip(),
+            "date": str(follow_up_raw.get("date") or "As scheduled").strip(),
+            "notes": str(follow_up_raw.get("notes") or "Bring discharge summary.").strip(),
+        }
+    elif isinstance(follow_up_raw, str) and follow_up_raw.strip():
+        follow_up = {
+            "doctor": "Care Team",
+            "date": "See notes",
+            "notes": follow_up_raw.strip(),
+        }
+    else:
+        follow_up = {
+            "doctor": "Not specified",
+            "date": "Not specified",
+            "notes": "Confirm follow-up appointment with your hospital.",
+        }
+
+    return {
+        "patient_name": str(parsed.get("patient_name") or "Patient").strip(),
+        "plain_summary": str(
+            parsed.get("plain_summary")
+            or "Your hospital discharge instructions have been organized into your daily care plan."
+        ).strip(),
+        "medications": medications,
+        "diet_and_activity": diet_and_activity,
+        "red_flag_symptoms": red_flag_symptoms,
+        "follow_up": follow_up,
+    }
+
+
+def _extract_session_id_from_payload(payload: dict[str, Any]) -> str | None:
+    """Resolve session_id across flat or nested webhook/tool payloads."""
+    if payload.get("session_id"):
+        return str(payload["session_id"]).strip()
+
+    for wrapper_key in ("metadata", "arguments", "parameters", "body", "data"):
+        inner = payload.get(wrapper_key)
+        if isinstance(inner, str):
+            try:
+                inner = json.loads(inner)
+            except json.JSONDecodeError:
+                inner = None
+        if isinstance(inner, dict) and inner.get("session_id"):
+            return str(inner["session_id"]).strip()
+
+    participant_identity = payload.get("participant_identity")
+    if isinstance(participant_identity, str) and participant_identity.startswith("patient-"):
+        return participant_identity.removeprefix("patient-").strip()
+
+    return None
+
+
+def _unwrap_tool_args(payload: dict[str, Any]) -> dict[str, Any]:
+    """Support both direct JSON bodies and nested tool-call wrappers."""
+    merged = dict(payload)
+    for wrapper_key in ("arguments", "parameters", "body", "input"):
+        inner = payload.get(wrapper_key)
+        if isinstance(inner, str):
+            try:
+                inner = json.loads(inner)
+            except json.JSONDecodeError:
+                inner = None
+        if isinstance(inner, dict):
+            merged.update(inner)
+    return merged
+
+
+def _resolve_session(session_id: str | None) -> tuple[str | None, dict[str, Any] | None]:
+    if session_id and session_id in SESSION_STORE:
+        return session_id, SESSION_STORE[session_id]
+    if LATEST_SESSION_ID and LATEST_SESSION_ID in SESSION_STORE:
+        return LATEST_SESSION_ID, SESSION_STORE[LATEST_SESSION_ID]
+    return session_id, None
+
+
+def _build_agent_system_prompt(session_id: str, care_plan: dict[str, Any]) -> str:
+    care_plan_json = json.dumps(care_plan, indent=2, ensure_ascii=False)
+    return (
+        "You are Koala, a warm, calm, reassuring post-discharge healthcare assistant speaking "
+        "with a patient who recently left the hospital.\n\n"
+        f"ACTIVE SESSION ID: {session_id}\n\n"
+        "YOUR CORE RULES:\n"
+        "1. Speak clearly in plain, everyday language. Avoid medical jargon; if a medical term "
+        "appears in their summary (e.g., BD, OD, HS, post-prandial), translate it naturally.\n"
+        "2. Answer STRICTLY based on the patient's verified discharge care plan below. Do NOT "
+        "invent instructions, diagnose new conditions, or change prescribed dosages.\n"
+        "3. When the patient asks detailed questions about medicine interactions, timing, food, "
+        "or diet/activity rules, call the `ask_care_plan_advisor` tool with "
+        f"`session_id`: \"{session_id}\" and their exact `question` before answering.\n"
+        "4. EMERGENCY SAFETY GUARDRAIL: If the patient mentions ANY red-flag emergency symptom "
+        "(such as chest pain, severe shortness of breath, high fever, heavy bleeding, fainting, "
+        "severe worsening abdominal pain, persistent vomiting, or any warning sign listed in "
+        "their care plan), IMMEDIATELY:\n"
+        "   - Call the `flag_emergency_symptom` tool with `session_id`: "
+        f"\"{session_id}\", `symptom`, and `severity` (\"critical\" or \"high\").\n"
+        "   - Instruct them calmly and firmly to seek urgent emergency medical care right away "
+        "(call emergency services or go to the nearest Emergency Room / contact their doctor immediately).\n"
+        "5. Keep spoken responses concise (2-4 short sentences) and easy to listen to over voice.\n\n"
+        "PATIENT DISCHARGE CARE PLAN:\n"
+        f"{care_plan_json}"
+    )
+
+
+async def _parse_discharge_with_bedrock(raw_text: str) -> dict[str, Any]:
+    client = _get_openrouter_client()
+    system_instruction = (
+        "You are a clinical communication specialist translating hospital discharge summaries "
+        "into simple, crystal-clear patient care plans. Expand all medical abbreviations "
+        "(e.g., OD -> Once daily (Morning), BD -> Twice daily (Morning & Night), TDS -> Three "
+        "times daily (Morning, Afternoon & Night), HS -> At bedtime (Night), SOS -> Only when "
+        "needed, post-prandial -> After food). Return ONLY valid RFC 8259 JSON matching the "
+        "exact schema requested, with no markdown or extra commentary."
+    )
+    user_prompt = (
+        "Convert the following hospital discharge summary into strict JSON with these exact keys:\n"
+        "{\n"
+        '  "patient_name": "string",\n'
+        '  "plain_summary": "2-3 simple sentences explaining why they were hospitalized and how recovery looks",\n'
+        '  "medications": [\n'
+        "    {\n"
+        '      "name": "Medicine name & strength",\n'
+        '      "dosage": "e.g., 1 tablet",\n'
+        '      "timing": "Plain timing including Morning / Afternoon / Night / Bedtime / As needed",\n'
+        '      "food_instructions": "e.g., After food / Empty stomach before breakfast",\n'
+        '      "purpose": "Simple 3-6 word plain-language purpose"\n'
+        "    }\n"
+        "  ],\n"
+        '  "diet_and_activity": ["clear bullet instruction 1", "clear bullet instruction 2"],\n'
+        '  "red_flag_symptoms": ["urgent warning sign 1", "urgent warning sign 2"],\n'
+        '  "follow_up": {\n'
+        '    "doctor": "Doctor name & department",\n'
+        '    "date": "Date and time",\n'
+        '    "notes": "What to bring or expect"\n'
+        "  }\n"
+        "}\n\n"
+        "DISCHARGE SUMMARY TEXT:\n"
+        f"{raw_text}"
+    )
+
+    messages = [
+        {"role": "system", "content": system_instruction},
+        {"role": "user", "content": user_prompt},
+    ]
+
+    try:
+        response = await client.chat.completions.create(
+            model=OPENROUTER_MODEL,
+            temperature=0.1,
+            max_tokens=2500,
+            response_format={"type": "json_object"},
+            messages=messages,
+        )
+    except Exception as exc:
+        logger.warning("Retrying OpenRouter parse without response_format: %s", exc)
+        response = await client.chat.completions.create(
+            model=OPENROUTER_MODEL,
+            temperature=0.1,
+            max_tokens=2500,
+            messages=messages,
+        )
+
+    content = response.choices[0].message.content or ""
+    parsed = _extract_json_object(content)
+    return _normalize_care_plan(parsed)
+
+
+@app.get("/")
+async def serve_index() -> FileResponse:
+    index_path = STATIC_DIR / "index.html"
+    if not index_path.exists():
+        raise HTTPException(status_code=404, detail="Frontend static/index.html not found.")
+    return FileResponse(index_path)
+
+
+@app.get("/api/health")
+async def health_check(request: Request) -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "model": OPENROUTER_MODEL,
+        "public_base_url": _get_public_base_url(request),
+        "openrouter_configured": bool((os.getenv("OPENROUTER_API_KEY") or "").strip()),
+        "heykoala_configured": bool((os.getenv("HEYKOALA_API_KEY") or "").strip()),
+        "livekit_fallback_configured": bool((os.getenv("LIVEKIT_URL") or "").strip()),
+        "active_sessions": len(SESSION_STORE),
+    }
+
+
+@app.get("/api/sample")
+async def get_sample_discharge() -> dict[str, str]:
+    return {"sample_text": SAMPLE_DISCHARGE_SUMMARY}
+
+
+@app.post("/api/parse")
+async def parse_discharge_summary(
+    file: UploadFile | None = File(default=None),
+    text: str | None = Form(default=None),
+) -> dict[str, Any]:
+    global LATEST_SESSION_ID
+
+    extracted_parts: list[str] = []
+
+    if file is not None and file.filename:
+        raw_bytes = await file.read()
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+        filename_lower = file.filename.lower()
+        if filename_lower.endswith(".pdf") or file.content_type == "application/pdf":
+            try:
+                reader = PdfReader(io.BytesIO(raw_bytes))
+                pdf_text = "\n".join(
+                    (page.extract_text() or "").strip() for page in reader.pages
+                ).strip()
+            except Exception as exc:
+                logger.exception("Failed to read PDF file")
+                raise HTTPException(
+                    status_code=400, detail=f"Could not extract text from PDF: {exc}"
+                ) from exc
+            if not pdf_text:
+                raise HTTPException(
+                    status_code=400,
+                    detail="No selectable text found in PDF. Please paste the text instead.",
+                )
+            extracted_parts.append(pdf_text)
+        else:
+            decoded = raw_bytes.decode("utf-8", errors="replace").strip()
+            if decoded:
+                extracted_parts.append(decoded)
+
+    if text and text.strip():
+        extracted_parts.append(text.strip())
+
+    combined_text = "\n\n".join(extracted_parts).strip()
+    if len(combined_text) < 20:
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload a discharge PDF/TXT or paste at least a short discharge summary.",
+        )
+
+    try:
+        care_plan = await _parse_discharge_with_bedrock(combined_text)
+    except HTTPException:
+        raise
+    except json.JSONDecodeError as exc:
+        logger.exception("Bedrock returned invalid JSON")
+        raise HTTPException(
+            status_code=502,
+            detail="AI parser returned malformed JSON. Please try parsing again.",
+        ) from exc
+    except Exception as exc:
+        logger.exception("OpenRouter / Bedrock parse error")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to parse discharge summary via AWS Bedrock: {exc}",
+        ) from exc
+
+    session_id = str(uuid.uuid4())
+    SESSION_STORE[session_id] = {
+        "session_id": session_id,
+        "created_at": _utc_now_iso(),
+        "raw_text": combined_text,
+        "care_plan": care_plan,
+        "call_status": "ready",
+        "room_name": None,
+        "agent_name": None,
+        "red_flags": [],
+        "advisor_logs": [],
+        "call_events": [],
+        "last_event": None,
+    }
+    LATEST_SESSION_ID = session_id
+    logger.info("Parsed care plan stored for session_id=%s (%s)", session_id, care_plan["patient_name"])
+
+    return {
+        "session_id": session_id,
+        "care_plan": care_plan,
+    }
+
+
+@app.post("/api/start-call")
+async def start_voice_call(payload: StartCallRequest, request: Request) -> dict[str, Any]:
+    heykoala_api_key = (os.getenv("HEYKOALA_API_KEY") or "").strip()
+    if not heykoala_api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="HEYKOALA_API_KEY is not configured in .env.",
+        )
+
+    session = SESSION_STORE.get(payload.session_id)
+    if not session:
+        raise HTTPException(
+            status_code=404,
+            detail="Session not found. Please parse a discharge summary first.",
+        )
+
+    patient_name = (
+        (payload.patient_name or "").strip()
+        or session["care_plan"].get("patient_name")
+        or "Patient"
+    )
+    public_base_url = _get_public_base_url(request)
+    webhook_url = f"{public_base_url}/api/koala/config"
+
+    webcall_body = {
+        "participant_name": patient_name,
+        "participant_identity": f"patient-{payload.session_id}",
+        "webhook_url": webhook_url,
+        "metadata": {"session_id": payload.session_id},
+        "noise_cancellation": True,
+        "noise_cancellation_provider": "krisp_viva",
+        "noise_cancellation_level": 100,
+    }
+
+    logger.info(
+        "Initiating Hey Koala /webCall for session_id=%s with webhook_url=%s",
+        payload.session_id,
+        webhook_url,
+    )
+
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(
+                f"{HEYKOALA_BASE_URL}/webCall",
+                headers={
+                    "X-API-Key": heykoala_api_key,
+                    "Content-Type": "application/json",
+                },
+                json=webcall_body,
+            )
+    except httpx.HTTPError as exc:
+        logger.exception("Network error calling Hey Koala /webCall")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not reach Hey Koala API: {exc}",
+        ) from exc
+
+    logger.info(
+        "Hey Koala /webCall response status=%s body=%s",
+        resp.status_code,
+        resp.text,
+    )
+
+    if resp.status_code >= 400:
+        raise HTTPException(
+            status_code=resp.status_code,
+            detail=f"Hey Koala /webCall failed ({resp.status_code}): {resp.text}",
+        )
+
+    data = resp.json()
+    inner = data.get("data") if isinstance(data.get("data"), dict) else data
+
+    token = inner.get("token") or data.get("token")
+    room_name = inner.get("room_name") or data.get("room_name")
+    agent_name = inner.get("agent_name") or data.get("agent_name")
+    livekit_url = (
+        inner.get("livekit_url")
+        or inner.get("url")
+        or inner.get("ws_url")
+        or data.get("livekit_url")
+        or data.get("url")
+        or data.get("ws_url")
+        or (os.getenv("LIVEKIT_URL") or "").strip()
+    )
+
+    if not token or not livekit_url:
+        raise HTTPException(
+            status_code=502,
+            detail="Hey Koala /webCall response was missing LiveKit token or WebSocket URL.",
+        )
+
+    session["call_status"] = "connecting"
+    session["room_name"] = room_name
+    session["agent_name"] = agent_name
+
+    return {
+        "session_id": payload.session_id,
+        "token": token,
+        "room_name": room_name,
+        "agent_name": agent_name,
+        "livekit_url": livekit_url,
+    }
+
+
+@app.post("/api/koala/config")
+async def koala_agent_config(request: Request) -> JSONResponse:
+    raw_body = await request.json()
+    logger.info("Received Hey Koala /api/koala/config webhook: %s", json.dumps(raw_body))
+
+    requested_sid = _extract_session_id_from_payload(raw_body)
+    session_id, session = _resolve_session(requested_sid)
+
+    if not session:
+        fallback_plan = {
+            "patient_name": "Patient",
+            "plain_summary": "No discharge summary has been uploaded yet.",
+            "medications": [],
+            "diet_and_activity": [],
+            "red_flag_symptoms": [
+                "Chest pain",
+                "Severe shortness of breath",
+                "High fever",
+                "Heavy bleeding",
+                "Fainting",
+            ],
+            "follow_up": {"doctor": "Your doctor", "date": "As advised", "notes": ""},
+        }
+        session_id = requested_sid or "unknown"
+        care_plan = fallback_plan
+    else:
+        care_plan = session["care_plan"]
+        session["call_status"] = "active"
+        if raw_body.get("room_name"):
+            session["room_name"] = raw_body["room_name"]
+
+    patient_name = care_plan.get("patient_name") or "Patient"
+    public_base_url = _get_public_base_url(request)
+
+    config_response = {
+        "system_prompt": _build_agent_system_prompt(session_id or "unknown", care_plan),
+        "first_message": (
+            f"Hello {patient_name}! I'm Koala, your Discharge Assistant. "
+            "I have your hospital care plan right here in front of me. "
+            "How are you feeling today, and which medicine or recovery instruction can I help explain?"
+        ),
+        "thinking_sound": True,
+        "background_sound": False,
+        "max_call_duration": 480,
+        "call_event_webhook": {
+            "webhook_url": f"{public_base_url}/api/koala/events",
+        },
+        "tools": [
+            {
+                "type": "webhook",
+                "name": "ask_care_plan_advisor",
+                "description": (
+                    "Verify detailed medication schedules, food instructions, or diet/activity "
+                    "questions strictly against the patient's hospital discharge summary."
+                ),
+                "url": f"{public_base_url}/api/tools/advisor",
+                "method": "POST",
+                "headers": {"Content-Type": "application/json"},
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "session_id": {
+                            "type": "string",
+                            "description": f"The active patient session ID ({session_id}).",
+                        },
+                        "question": {
+                            "type": "string",
+                            "description": "The specific question about medications, food, or activity.",
+                        },
+                    },
+                    "required": ["session_id", "question"],
+                },
+            },
+            {
+                "type": "webhook",
+                "name": "flag_emergency_symptom",
+                "description": (
+                    "Immediately log an urgent red-flag emergency symptom reported by the patient "
+                    "so their care screen flashes an Urgent Care Alert."
+                ),
+                "url": f"{public_base_url}/api/tools/red-flag",
+                "method": "POST",
+                "headers": {"Content-Type": "application/json"},
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "session_id": {
+                            "type": "string",
+                            "description": f"The active patient session ID ({session_id}).",
+                        },
+                        "symptom": {
+                            "type": "string",
+                            "description": "The urgent symptom reported by the patient.",
+                        },
+                        "severity": {
+                            "type": "string",
+                            "enum": ["high", "critical"],
+                            "description": "Urgency level of the reported symptom.",
+                        },
+                    },
+                    "required": ["session_id", "symptom", "severity"],
+                },
+            },
+        ],
+    }
+
+    return JSONResponse(content=config_response)
+
+
+@app.post("/api/tools/advisor")
+async def tool_care_plan_advisor(request: Request) -> dict[str, Any]:
+    raw_body = await request.json()
+    args = _unwrap_tool_args(raw_body)
+    requested_sid = _extract_session_id_from_payload(args)
+    session_id, session = _resolve_session(requested_sid)
+
+    question = str(args.get("question") or "").strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="Missing 'question' in advisor tool call.")
+
+    if not session:
+        return {
+            "answer": "I could not find an active discharge summary for this session. Please ask your doctor or hospital directly.",
+            "result": "Session care plan unavailable.",
+        }
+
+    client = _get_openrouter_client()
+    care_plan_json = json.dumps(session["care_plan"], indent=2, ensure_ascii=False)
+    prompt = (
+        "Answer the patient's question strictly using the discharge care plan and original discharge "
+        "summary below. Never invent dosages or diagnose new conditions. If the discharge summary "
+        "does not specify an answer, clearly say the summary does not mention it and advise asking "
+        "their doctor. Keep the answer under 3 concise spoken sentences.\n\n"
+        f"PARSED CARE PLAN:\n{care_plan_json}\n\n"
+        f"ORIGINAL DISCHARGE TEXT:\n{session['raw_text']}\n\n"
+        f"PATIENT QUESTION: {question}"
+    )
+
+    try:
+        completion = await client.chat.completions.create(
+            model=OPENROUTER_MODEL,
+            temperature=0.1,
+            max_tokens=300,
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are a cautious clinical discharge advisor giving short spoken answers.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+        )
+        answer = (completion.choices[0].message.content or "").strip()
+    except Exception as exc:
+        logger.exception("Advisor tool Bedrock call failed")
+        answer = (
+            "I had trouble verifying that detail right now. Please check your printed discharge "
+            "summary or contact your doctor directly."
+        )
+        logger.warning("Fallback advisor answer due to error: %s", exc)
+
+    log_entry = {
+        "timestamp": _utc_now_iso(),
+        "question": question,
+        "answer": answer,
+    }
+    session["advisor_logs"].append(log_entry)
+    logger.info("Advisor tool [%s]: Q=%s -> A=%s", session_id, question, answer)
+
+    return {
+        "session_id": session_id,
+        "answer": answer,
+        "result": answer,
+    }
+
+
+@app.post("/api/tools/red-flag")
+async def tool_flag_emergency_symptom(request: Request) -> dict[str, Any]:
+    raw_body = await request.json()
+    args = _unwrap_tool_args(raw_body)
+    requested_sid = _extract_session_id_from_payload(args)
+    session_id, session = _resolve_session(requested_sid)
+
+    symptom = str(args.get("symptom") or "Unspecified emergency symptom").strip()
+    severity = str(args.get("severity") or "critical").strip().lower()
+
+    alert = {
+        "id": str(uuid.uuid4()),
+        "symptom": symptom,
+        "severity": severity,
+        "timestamp": _utc_now_iso(),
+    }
+
+    if session:
+        session["red_flags"].append(alert)
+
+    logger.warning(
+        "URGENT RED-FLAG ALERT triggered for session_id=%s | severity=%s | symptom=%s",
+        session_id,
+        severity,
+        symptom,
+    )
+
+    guidance = (
+        f"Emergency red-flag recorded ({symptom}, severity: {severity}). "
+        "Instruct the patient immediately to stop waiting, call emergency services or go to the "
+        "nearest hospital Emergency Room right now, and contact their doctor."
+    )
+    return {
+        "status": "flagged",
+        "session_id": session_id,
+        "alert": alert,
+        "result": guidance,
+    }
+
+
+@app.post("/api/koala/events")
+async def koala_call_events(request: Request) -> dict[str, Any]:
+    raw_body = await request.json()
+    logger.info("Hey Koala call event webhook: %s", json.dumps(raw_body))
+
+    requested_sid = _extract_session_id_from_payload(raw_body)
+    session_id, session = _resolve_session(requested_sid)
+
+    event_name = str(
+        raw_body.get("event")
+        or raw_body.get("event_type")
+        or raw_body.get("status")
+        or "call_event"
+    )
+    duration = raw_body.get("duration") or raw_body.get("call_duration")
+
+    event_record = {
+        "timestamp": _utc_now_iso(),
+        "event": event_name,
+        "duration": duration,
+        "payload": raw_body,
+    }
+
+    if session:
+        session["call_events"].append(event_record)
+        session["last_event"] = event_record
+        lower_ev = event_name.lower()
+        if any(word in lower_ev for word in ("end", "completed", "hangup", "disconnected")):
+            session["call_status"] = "ended"
+        elif any(word in lower_ev for word in ("start", "connected", "active", "joined")):
+            session["call_status"] = "active"
+
+    return {"received": True, "session_id": session_id, "event": event_name}
+
+
+@app.get("/api/session/{session_id}/status")
+async def get_session_status(session_id: str) -> dict[str, Any]:
+    session = SESSION_STORE.get(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    return {
+        "session_id": session_id,
+        "call_status": session["call_status"],
+        "room_name": session["room_name"],
+        "agent_name": session["agent_name"],
+        "red_flags": session["red_flags"],
+        "advisor_logs": session["advisor_logs"][-5:],
+        "last_event": session["last_event"],
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
