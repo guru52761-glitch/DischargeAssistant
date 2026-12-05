@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import logging
@@ -18,6 +19,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from openai import AsyncOpenAI
+from PIL import Image, ImageEnhance, ImageOps
 from pydantic import BaseModel, ConfigDict
 from pypdf import PdfReader
 
@@ -354,6 +356,90 @@ async def _parse_discharge_with_bedrock(raw_text: str) -> dict[str, Any]:
     return _normalize_care_plan(parsed)
 
 
+def _prepare_phone_photo_for_ocr(raw_bytes: bytes) -> tuple[str, str]:
+    """Auto-orient, normalize, and enhance a phone photo for high-accuracy clinical OCR."""
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as opened:
+            img = ImageOps.exif_transpose(opened)
+            if img.mode in ("RGBA", "LA", "P"):
+                rgba = img.convert("RGBA")
+                background = Image.new("RGB", rgba.size, (255, 255, 255))
+                background.paste(rgba, mask=rgba.split()[-1])
+                img = background
+            elif img.mode != "RGB":
+                img = img.convert("RGB")
+
+            if max(img.size) > 2200:
+                img.thumbnail((2200, 2200), Image.Resampling.LANCZOS)
+
+            img = ImageOps.autocontrast(img, cutoff=0.4)
+            img = ImageEnhance.Sharpness(img).enhance(1.25)
+
+            out = io.BytesIO()
+            img.save(out, format="JPEG", quality=92, optimize=True)
+            encoded = base64.b64encode(out.getvalue()).decode("ascii")
+            return encoded, "image/jpeg"
+    except Exception as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not read uploaded image file. Please upload a valid PNG or JPG photo ({exc}).",
+        ) from exc
+
+
+async def _extract_text_from_image_with_bedrock(raw_bytes: bytes) -> str:
+    """Use multimodal AWS Bedrock (via OpenRouter) for high-accuracy clinical OCR on phone photos."""
+    b64_image, mime_type = _prepare_phone_photo_for_ocr(raw_bytes)
+    client = _get_openrouter_client()
+
+    ocr_prompt = (
+        "You are an expert medical transcriptionist reading a smartphone photo of a hospital "
+        "discharge summary or prescription.\n"
+        "Transcribe ALL visible text verbatim from top to bottom, preserving table structure.\n"
+        "Pay special attention to:\n"
+        "- Patient name, age/sex, admission & discharge dates\n"
+        "- Diagnosis / procedures performed\n"
+        "- Every medication name, exact dosage/strength (mg, mcg, ml, IU), frequency "
+        "(OD, BD, TDS, QID, HS, SOS), duration, and food instructions (before/after food)\n"
+        "- Diet, wound care, and activity restrictions\n"
+        "- Red-flag warning symptoms and follow-up doctor/date/time\n\n"
+        "ACCURACY RULE: Never guess or fabricate unreadable medicine names or numbers. "
+        "If a specific word or digit is blurry or cut off, write [unclear] instead of guessing. "
+        "If the image contains no readable document text at all, output exactly: UNREADABLE_IMAGE"
+    )
+
+    response = await client.chat.completions.create(
+        model=OPENROUTER_MODEL,
+        temperature=0.0,
+        max_tokens=2500,
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": ocr_prompt},
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:{mime_type};base64,{b64_image}",
+                            "detail": "high",
+                        },
+                    },
+                ],
+            }
+        ],
+    )
+
+    extracted = (response.choices[0].message.content or "").strip()
+    if not extracted or "UNREADABLE_IMAGE" in extracted or len(extracted) < 20:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Could not read clear discharge text from this photo. "
+                "Please retake the picture in bright, even lighting with the page flat and text in focus, or paste the text directly."
+            ),
+        )
+    return extracted
+
+
 @app.get("/")
 async def serve_index() -> FileResponse:
     index_path = STATIC_DIR / "index.html"
@@ -395,7 +481,19 @@ async def parse_discharge_summary(
             raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
         filename_lower = file.filename.lower()
-        if filename_lower.endswith(".pdf") or file.content_type == "application/pdf":
+        content_type = (file.content_type or "").lower()
+        is_image = (
+            filename_lower.endswith((".png", ".jpg", ".jpeg", ".webp"))
+            or content_type in ("image/png", "image/jpeg", "image/jpg", "image/webp")
+        )
+        is_pdf = filename_lower.endswith(".pdf") or content_type == "application/pdf"
+        is_text = filename_lower.endswith((".txt", ".md", ".csv")) or content_type.startswith("text/")
+
+        if is_image:
+            logger.info("Running phone-photo clinical OCR on %s (%d bytes)", file.filename, len(raw_bytes))
+            image_text = await _extract_text_from_image_with_bedrock(raw_bytes)
+            extracted_parts.append(image_text)
+        elif is_pdf:
             try:
                 reader = PdfReader(io.BytesIO(raw_bytes))
                 if reader.is_encrypted:
@@ -420,13 +518,18 @@ async def parse_discharge_summary(
             if not pdf_text:
                 raise HTTPException(
                     status_code=400,
-                    detail="No selectable text found in this PDF (it may be a scanned image). Please paste the discharge text below or use Load Sample.",
+                    detail="No selectable text found in this PDF (it may be a scanned image). Please upload a PNG/JPG photo or screenshot, or paste the text below.",
                 )
             extracted_parts.append(pdf_text)
-        else:
+        elif is_text:
             decoded = raw_bytes.decode("utf-8", errors="replace").strip()
             if decoded:
                 extracted_parts.append(decoded)
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Unsupported file format. Please upload a .png, .jpg, .jpeg, .pdf, or .txt file.",
+            )
 
     if text and text.strip():
         extracted_parts.append(text.strip())
@@ -435,7 +538,7 @@ async def parse_discharge_summary(
     if len(combined_text) < 20:
         raise HTTPException(
             status_code=400,
-            detail="Please upload a discharge PDF/TXT or paste at least a short discharge summary.",
+            detail="Please upload a discharge photo (PNG/JPG), PDF/TXT, or paste at least a short discharge summary.",
         )
 
     try:
