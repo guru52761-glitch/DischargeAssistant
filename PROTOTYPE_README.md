@@ -44,16 +44,9 @@ LIVEKIT_URL=wss://your-livekit-instance.livekit.cloud
 
 ---
 
-## Sign-in (DischargeAssistant auth server, Port 8001)
+## Sign-in (integrated auth backend)
 
-Login, registration, sessions, roles and the user database come from the main **DischargeAssistant** backend; this prototype adds no auth APIs of its own. Start it first:
-
-```powershell
-cd ..\DischargeAssistant\backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001
-```
-
-The prototype forwards `/api/v1/auth/*` (plus `/api/v1/meta/demo-accounts` and `/api/v1/doctors/me`) to it same-origin, so no CORS or cookie changes are needed. Optional: `AUTH_SERVER_URL` overrides the default `http://127.0.0.1:8001`.
+Login, registration, JWT sessions, roles and the user database come from the original **DischargeAssistant** backend, copied into `app/` and served in-process by this same server under `/api/v1/*` — no separate auth server. The SQLite DB and dev JWT/encryption secrets live in `var/` (gitignored). Demo accounts are seeded in development (`DemoPass@2026`).
 
 - **Roles:** patients and doctors only.
 - **Patients** see only care plans they created.

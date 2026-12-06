@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import io
 import json
 import logging
 import os
 import re
-import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,12 +16,23 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from openai import AsyncOpenAI
 from PIL import Image, ImageEnhance, ImageOps
 from pydantic import BaseModel, ConfigDict
 from pypdf import PdfReader
+from sqlalchemy.orm import Session as DbSession
+
+# Original DischargeAssistant auth backend (copied into ./app).
+from app.api.deps import get_current_user, staff_mfa_required
+from app.api.routers import admin, auth, chat, dashboard, doctors, documents, hospitals, meta, notifications, review, voice
+from app.api.routers.doctors import doctor_me
+from app.db.models.identity import User as AuthUser
+from app.db.session import get_db
+from app.main import _humanize_validation_errors
+from app.main import lifespan as auth_lifespan
 
 load_dotenv()
 
@@ -85,7 +94,22 @@ app = FastAPI(
     title="Discharge Assistant — Team Zerotrace",
     description="ForgeX 2026 post-discharge plain-language care planner and Hey Koala Voice AI assistant.",
     version="1.0.0",
+    lifespan=auth_lifespan,  # creates auth tables and seeds demo accounts in development
 )
+
+for _router in (auth, meta, hospitals, doctors, admin, documents, review, dashboard, chat, notifications, voice):
+    app.include_router(_router.router, prefix="/api/v1")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Auth API keeps its human-readable 422 format; prototype routes keep FastAPI's default."""
+    if request.url.path.startswith("/api/v1/"):
+        message = _humanize_validation_errors(exc)
+        return JSONResponse(status_code=422, content={"detail": message, "error": {"code": "validation_error", "message": message}})
+    from fastapi.exception_handlers import request_validation_exception_handler
+
+    return await request_validation_exception_handler(request, exc)
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -101,99 +125,35 @@ class StartCallRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Authentication — delegated to the existing DischargeAssistant auth server.
-# The prototype implements no login/registration logic of its own: it forwards
-# the browser's /api/v1/auth/* (and a few read-only meta/doctor) calls to the
-# auth server, and validates Bearer tokens by asking that server's /auth/me.
+# Authentication — the original DischargeAssistant auth backend (package `app/`)
+# runs in-process: registration, login, JWT, roles and the user database are
+# served by its routers under /api/v1. No separate auth server is needed.
 # ---------------------------------------------------------------------------
-AUTH_SERVER_URL = os.getenv("AUTH_SERVER_URL", "http://127.0.0.1:8001").rstrip("/")
 PROTOTYPE_ROLES = {"patient", "doctor"}
-_AUTH_PROXY_PREFIXES = ("auth/", "meta/demo-accounts", "doctors/me")
-_AUTH_CACHE_TTL_SECONDS = 30
-_AUTH_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
-@app.api_route("/api/v1/{path:path}", methods=["GET", "POST"], include_in_schema=False)
-async def auth_server_passthrough(path: str, request: Request) -> Response:
-    """Transparent pass-through to the auth server (same-origin for cookies, no CORS changes)."""
-    if not path.startswith(_AUTH_PROXY_PREFIXES) or ".." in path or "\\" in path:
-        raise HTTPException(status_code=404, detail="Not found.")
-    forward_headers = {
-        k: v
-        for k, v in request.headers.items()
-        if k.lower() in ("authorization", "content-type", "cookie", "user-agent", "accept")
-    }
-    client_ip = request.client.host if request.client else None
-    forwarded_for = request.headers.get("x-forwarded-for") or client_ip
-    if forwarded_for:
-        forward_headers["x-forwarded-for"] = forwarded_for
-    try:
-        async with httpx.AsyncClient(timeout=20.0) as client:
-            upstream = await client.request(
-                request.method,
-                f"{AUTH_SERVER_URL}/api/v1/{path}",
-                params=request.query_params,
-                content=await request.body(),
-                headers=forward_headers,
-            )
-    except httpx.HTTPError as exc:
-        logger.error("Auth server unreachable at %s: %s", AUTH_SERVER_URL, exc)
-        raise HTTPException(status_code=503, detail="Sign-in service is unavailable. Please try again shortly.") from exc
-
-    response = Response(content=upstream.content, status_code=upstream.status_code)
-    for key in ("content-type", "x-mfa-required"):
-        if key in upstream.headers:
-            response.headers[key] = upstream.headers[key]
-    for cookie in upstream.headers.get_list("set-cookie"):
-        response.headers.append("set-cookie", cookie)
-    return response
-
-
-async def _auth_server_get(path: str, token: str) -> httpx.Response:
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            return await client.get(f"{AUTH_SERVER_URL}/api/v1/{path}", headers={"Authorization": f"Bearer {token}"})
-    except httpx.HTTPError as exc:
-        logger.error("Auth server unreachable at %s: %s", AUTH_SERVER_URL, exc)
-        raise HTTPException(status_code=503, detail="Sign-in service is unavailable. Please try again shortly.") from exc
-
-
-async def require_user(request: Request) -> dict[str, Any]:
-    """Validate the Bearer token with the auth server; allow only patient and doctor roles."""
-    auth_header = request.headers.get("authorization") or ""
-    if not auth_header.lower().startswith("bearer ") or not auth_header[7:].strip():
-        raise HTTPException(status_code=401, detail="Please sign in to continue.")
-    token = auth_header[7:].strip()
-    cache_key = hashlib.sha256(token.encode()).hexdigest()
-    cached = _AUTH_CACHE.get(cache_key)
-    if cached and cached[0] > time.monotonic():
-        user = cached[1]
-    else:
-        me = await _auth_server_get("auth/me", token)
-        if me.status_code != 200:
-            _AUTH_CACHE.pop(cache_key, None)
-            raise HTTPException(status_code=401, detail="Your session has expired. Please sign in again.")
-        data = me.json()
-        user = {"id": str(data["id"]), "role": data["role"], "full_name": data.get("full_name", ""), "reviewable_hospital_ids": set()}
-        if user["role"] == "doctor":
-            # Same rule as the auth server's assert_can_review_document: verified doctor with an
-            # active doctor membership in a verified hospital.
-            doc = await _auth_server_get("doctors/me", token)
-            if doc.status_code == 200:
-                info = doc.json()
-                if (info.get("profile") or {}).get("verification_status") == "verified":
-                    user["reviewable_hospital_ids"] = {
-                        m["hospital_id"]
-                        for m in info.get("memberships", [])
-                        if m.get("membership_role") == "doctor"
-                        and m.get("membership_status") == "active"
-                        and m.get("hospital_verification_status") == "verified"
-                    }
-        _AUTH_CACHE[cache_key] = (time.monotonic() + _AUTH_CACHE_TTL_SECONDS, user)
-    if user["role"] not in PROTOTYPE_ROLES:
+def require_user(
+    auth_user: AuthUser = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Validate the Bearer JWT; allow only patient and doctor roles."""
+    role = auth_user.role.value
+    user = {"id": str(auth_user.id), "role": role, "full_name": auth_user.full_name or "", "reviewable_hospital_ids": set()}
+    if role not in PROTOTYPE_ROLES:
         raise HTTPException(status_code=403, detail="The Discharge Assistant prototype is available to patients and doctors only.")
+    if role == "doctor" and not (staff_mfa_required(auth_user) and auth_user.mfa_secret is None):
+        # Same rule as the auth backend's assert_can_review_document: verified doctor with an
+        # active doctor membership in a verified hospital.
+        info = doctor_me(auth_user, db)
+        if (info.get("profile") or {}).get("verification_status") == "verified":
+            user["reviewable_hospital_ids"] = {
+                m["hospital_id"]
+                for m in info.get("memberships", [])
+                if m.get("membership_role") == "doctor"
+                and m.get("membership_status") == "active"
+                and m.get("hospital_verification_status") == "verified"
+            }
     return user
-
 
 def _assert_can_access_plan(user: dict[str, Any], session: dict[str, Any] | None) -> dict[str, Any]:
     """Patients: only their own plans. Doctors: plans linked to a hospital they may review."""
