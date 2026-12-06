@@ -7,14 +7,14 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
             sans: ['Inter', 'system-ui', 'sans-serif'],
-            display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+            display: ['Inter', 'system-ui', 'sans-serif'],
           },
           colors: {
             brand: {
@@ -32,179 +32,79 @@
     };
   </script>
   <style>
-    body {
-      background: radial-gradient(circle at top right, #f0fdfa 0%, #f8fafc 45%, #f1f5f9 100%);
-      min-height: 100vh;
-    }
+    /* Elderly-friendly base: larger root size scales every rem-based Tailwind size */
+    html { font-size: 112.5%; }
+    @media (max-width: 640px) { html { font-size: 106.25%; } }
+    body { background: #ffffff; min-height: 100vh; line-height: 1.6; }
+    :focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
 
-    @keyframes fadeSlideUp {
-      from {
-        opacity: 0;
-        transform: translateY(14px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .animate-card {
-      animation: fadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
+    /* Animations kept only where they convey state (voice activity, attention cue) */
+    .animate-card { animation: none; }
     @keyframes shakeAttention {
       0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-6px); }
-      40% { transform: translateX(6px); }
-      60% { transform: translateX(-4px); }
-      80% { transform: translateX(4px); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
     }
-
-    .animate-shake {
-      animation: shakeAttention 0.42s ease-in-out;
-    }
-
-    @keyframes toastIn {
-      from {
-        opacity: 0;
-        transform: translateY(-10px) scale(0.96);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-
-    .animate-toast {
-      animation: toastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    .btn-interactive {
-      position: relative;
-      overflow: hidden;
-      transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-      cursor: pointer;
-    }
-
-    .btn-interactive:hover:not(:disabled) {
-      transform: translateY(-1px);
-    }
-
-    .btn-interactive:active:not(:disabled) {
-      transform: scale(0.96);
-    }
-
-    .btn-ripple {
-      position: absolute;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.38);
-      transform: scale(0);
-      animation: rippleEffect 0.55s linear;
-      pointer-events: none;
-    }
-
-    @keyframes rippleEffect {
-      to {
-        transform: scale(4);
-        opacity: 0;
-      }
-    }
+    .animate-shake { animation: shakeAttention 0.3s ease-in-out 2; }
+    .animate-toast { animation: none; }
+    .btn-interactive { position: relative; overflow: hidden; }
+    .btn-ripple { display: none; }
 
     @keyframes wavePulse {
-      0%, 100% {
-        transform: scaleY(0.25);
-        opacity: 0.45;
-      }
-      50% {
-        transform: scaleY(1);
-        opacity: 1;
-      }
+      0%, 100% { transform: scaleY(0.25); opacity: 0.5; }
+      50% { transform: scaleY(1); opacity: 1; }
     }
-
     @keyframes waveSpeaking {
-      0%, 100% {
-        transform: scaleY(0.35);
-      }
-      25% {
-        transform: scaleY(1.15);
-      }
-      50% {
-        transform: scaleY(0.55);
-      }
-      75% {
-        transform: scaleY(1.35);
-      }
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1.2); }
     }
-
     .wave-bar {
-      width: 4px;
-      height: 32px;
-      border-radius: 9999px;
-      background: linear-gradient(to top, #0d9488, #10b981);
-      transform-origin: center;
-      transform: scaleY(0.22);
-      opacity: 0.35;
-      transition: opacity 0.25s ease, background 0.25s ease;
+      width: 5px; height: 32px; border-radius: 9999px; background: #0f766e;
+      transform-origin: center; transform: scaleY(0.22); opacity: 0.35;
+      transition: opacity 0.25s ease;
     }
-
-    .waveform-listening .wave-bar {
-      animation: wavePulse 1.4s ease-in-out infinite;
-    }
-
-    .waveform-speaking .wave-bar {
-      background: linear-gradient(to top, #059669, #34d399);
-      animation: waveSpeaking 0.65s ease-in-out infinite;
-      opacity: 1;
-    }
-
-    @keyframes urgentFlash {
-      0%, 100% {
-        box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45);
-        border-color: #ef4444;
-      }
-      50% {
-        box-shadow: 0 0 0 10px rgba(220, 38, 38, 0);
-        border-color: #b91c1c;
-      }
-    }
-
-    .urgent-flash-banner {
-      animation: urgentFlash 1.3s ease-in-out infinite;
-    }
-
+    .waveform-listening .wave-bar { animation: wavePulse 1.4s ease-in-out infinite; }
+    .waveform-speaking .wave-bar { background: #1e3a5f; animation: waveSpeaking 0.7s ease-in-out infinite; opacity: 1; }
+    .urgent-flash-banner { animation: none; }
     @keyframes orbRing {
-      0% {
-        transform: scale(0.95);
-        opacity: 0.7;
-      }
-      70% {
-        transform: scale(1.28);
-        opacity: 0;
-      }
-      100% {
-        transform: scale(1.28);
-        opacity: 0;
-      }
+      0% { transform: scale(0.95); opacity: 0.6; }
+      70%, 100% { transform: scale(1.2); opacity: 0; }
     }
-
-    .orb-ring-active {
-      animation: orbRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    .orb-ring-active { animation: orbRing 2s ease-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .waveform-listening .wave-bar, .waveform-speaking .wave-bar, .orb-ring-active, .animate-shake { animation: none; opacity: 1; }
     }
 
     .auth-input {
-      width: 100%;
-      border-radius: 0.75rem;
-      border: 1px solid #e2e8f0;
-      background: #fff;
-      padding: 0.625rem 0.875rem;
-      font-size: 0.875rem;
-      color: #1e293b;
+      width: 100%; border-radius: 0.5rem; border: 1px solid #cbd5e1; background: #fff;
+      padding: 0.75rem 0.875rem; font-size: 1rem; color: #0f172a;
     }
-    .auth-input:focus {
-      outline: none;
-      border-color: #14b8a6;
-      box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.12);
+    .auth-input:focus { outline: none; border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18); }
+
+    /* App shell */
+    .nav-item {
+      display: flex; width: 100%; align-items: center; gap: 0.75rem; border-radius: 0.5rem;
+      padding: 0.75rem 0.875rem; font-size: 1rem; font-weight: 500; color: #334155; text-align: left;
+      border-left: 4px solid transparent;
     }
+    .nav-item:hover { background: #f1f5f9; }
+    .nav-item[aria-current="page"] { background: #f0fdfa; color: #1e3a5f; font-weight: 700; border-left-color: #0f766e; }
+    .nav-item svg { width: 1.5rem; height: 1.5rem; flex-shrink: 0; }
+    #sidebar { transition: transform 0.2s ease; }
+    @media (max-width: 1023px) {
+      #sidebar { transform: translateX(-100%); }
+      #sidebar.sidebar-open { transform: translateX(0); }
+    }
+    .card { border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    .field {
+      width: 100%; border-radius: 0.5rem; border: 1px solid #cbd5e1; background: #fff;
+      padding: 0.75rem 0.875rem; font-size: 1rem; color: #0f172a;
+    }
+    .field:focus { outline: none; border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18); }
+    .btn-primary { border-radius: 0.5rem; background: #1e3a5f; color: #fff; font-weight: 600; padding: 0.75rem 1.25rem; min-height: 3rem; }
+    .btn-primary:hover:not(:disabled) { background: #172e4d; }
+    .btn-secondary { border-radius: 0.5rem; border: 1px solid #99d5cf; background: #f0fdfa; color: #134e4a; font-weight: 600; padding: 0.75rem 1.25rem; min-height: 3rem; }
+    .btn-secondary:hover:not(:disabled) { background: #ccfbf1; }
   </style>
 </head>
 <body class="text-slate-800 antialiased selection:bg-teal-100 selection:text-teal-900">
@@ -213,13 +113,13 @@
 
 
   <!-- Sign-in / Registration (login module design; backed by the DischargeAssistant auth server) -->
-  <div id="authScreen" class="flex min-h-screen flex-col bg-gradient-to-br from-brand-50 via-white to-slate-50">
+  <div id="authScreen" class="flex min-h-screen flex-col bg-white">
     <header class="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6">
       <div class="flex items-center gap-3">
-        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white shadow-sm shadow-teal-600/20">
+        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1e3a5f] text-white">
           <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
         </div>
-        <span class="font-display text-lg font-bold tracking-tight text-slate-900">Discharge Assistant</span>
+        <span class="text-xl font-bold text-[#1e3a5f]">Discharge Assistant</span>
       </div>
     </header>
     <main class="flex flex-1 items-start justify-center px-4 pb-16 pt-4 sm:pt-10">
@@ -230,26 +130,26 @@
           <!-- Login -->
           <div id="loginView" class="hidden">
             <h1 class="text-2xl font-bold text-slate-900">Welcome back</h1>
-            <p class="mt-1 text-sm text-slate-600">Sign in to see your recovery plan or your review queue.</p>
+            <p class="mt-1 text-base text-slate-600">Sign in to see your recovery plan or your review queue.</p>
             <form id="loginForm" class="mt-6 space-y-4" novalidate>
               <div>
-                <label for="loginEmail" class="mb-1.5 block text-sm font-medium text-slate-700">Email</label>
+                <label for="loginEmail" class="mb-1.5 block text-base font-medium text-slate-700">Email</label>
                 <input id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" class="auth-input" required />
               </div>
               <div>
-                <label for="loginPassword" class="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
+                <label for="loginPassword" class="mb-1.5 block text-base font-medium text-slate-700">Password</label>
                 <div class="relative">
                   <input id="loginPassword" type="password" autocomplete="current-password" class="auth-input pr-16" required />
                   <button id="loginShowPw" type="button" class="absolute inset-y-0 right-0 w-14 text-xs font-semibold text-slate-500 hover:text-slate-700" aria-label="Show password">Show</button>
                 </div>
               </div>
               <div id="loginTotpWrap" class="hidden">
-                <label for="loginTotp" class="mb-1.5 block text-sm font-medium text-slate-700">Authentication code</label>
+                <label for="loginTotp" class="mb-1.5 block text-base font-medium text-slate-700">Authentication code</label>
                 <input id="loginTotp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" class="auth-input tracking-[0.3em]" />
                 <p class="mt-1 text-xs text-slate-500">Two-factor authentication is enabled on this account.</p>
               </div>
               <div id="loginError" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"></div>
-              <button id="loginSubmit" type="submit" class="btn-interactive w-full rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 disabled:opacity-60">Sign in</button>
+              <button id="loginSubmit" type="submit" class="btn-interactive btn-primary w-full text-base disabled:opacity-60">Sign in</button>
             </form>
             <p class="mt-5 text-center text-sm text-slate-600">
               New here? <button type="button" onclick="showAuthView('register')" class="font-semibold text-teal-700 hover:underline">Create an account</button>
@@ -268,7 +168,7 @@
             <p class="mt-1 text-sm text-slate-600">Choose how you will use Discharge Assistant AI.</p>
             <form id="registerForm" class="mt-6 space-y-4" novalidate>
               <fieldset>
-                <legend class="mb-1.5 block text-sm font-medium text-slate-700">I am a…</legend>
+                <legend class="mb-1.5 block text-base font-medium text-slate-700">I am a…</legend>
                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button type="button" data-role="patient" class="role-option flex items-start gap-3 rounded-xl border p-3 text-left transition">
                     <span><span class="block text-sm font-semibold text-slate-900">Patient</span><span class="block text-xs text-slate-500">Get a clear recovery plan from your discharge summary.</span></span>
@@ -279,21 +179,21 @@
                 </div>
               </fieldset>
               <div>
-                <label for="regName" class="mb-1.5 block text-sm font-medium text-slate-700">Full name</label>
+                <label for="regName" class="mb-1.5 block text-base font-medium text-slate-700">Full name</label>
                 <input id="regName" autocomplete="name" class="auth-input" />
               </div>
               <div>
-                <label for="regEmail" class="mb-1.5 block text-sm font-medium text-slate-700">Email</label>
+                <label for="regEmail" class="mb-1.5 block text-base font-medium text-slate-700">Email</label>
                 <input id="regEmail" type="email" autocomplete="email" class="auth-input" />
               </div>
               <div class="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label for="regPassword" class="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
+                  <label for="regPassword" class="mb-1.5 block text-base font-medium text-slate-700">Password</label>
                   <input id="regPassword" type="password" autocomplete="new-password" class="auth-input" />
                   <p id="regStrength" class="mt-1 text-xs text-slate-500">min. 10 characters</p>
                 </div>
                 <div>
-                  <label for="regConfirm" class="mb-1.5 block text-sm font-medium text-slate-700">Confirm password</label>
+                  <label for="regConfirm" class="mb-1.5 block text-base font-medium text-slate-700">Confirm password</label>
                   <input id="regConfirm" type="password" autocomplete="new-password" class="auth-input" />
                 </div>
               </div>
@@ -306,7 +206,7 @@
               </label>
               <div id="regIssues" class="hidden rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800"></div>
               <div id="regError" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"></div>
-              <button id="regSubmit" type="submit" class="btn-interactive w-full rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 disabled:opacity-60">Create account</button>
+              <button id="regSubmit" type="submit" class="btn-interactive btn-primary w-full text-base disabled:opacity-60">Create account</button>
             </form>
             <p class="mt-5 text-center text-sm text-slate-600">
               Already registered? <button type="button" onclick="showAuthView('login')" class="font-semibold text-teal-700 hover:underline">Sign in</button>
@@ -318,537 +218,451 @@
     </main>
   </div>
 
-  <!-- Top Navigation Header -->
-  <header id="appHeader" class="hidden sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-      <div class="flex items-center gap-3">
-        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white shadow-sm shadow-teal-600/20">
-          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-          </svg>
+  <!-- Top Navigation Bar -->
+  <header id="appHeader" class="hidden sticky top-0 z-30 border-b border-slate-200 bg-white">
+    <div class="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex min-w-0 items-center gap-3">
+        <button id="navToggle" type="button" onclick="toggleSidebar()" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu" class="inline-flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 text-slate-800 hover:bg-slate-50 lg:hidden">
+          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+        <div class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#1e3a5f] text-white sm:flex">
+          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
         </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="font-display text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
-              Discharge Assistant
-            </h1>
-            <span class="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-inset ring-teal-600/20">
-              Team Zerotrace • ForgeX 2026
-            </span>
-          </div>
-          <p class="text-xs text-slate-500">
-            Plain-language post-discharge care plans &amp; real-time Voice AI guidance
-          </p>
+        <div class="min-w-0">
+          <h1 class="truncate text-lg font-bold leading-tight text-[#1e3a5f] sm:text-xl">Discharge Assistant</h1>
+          <p class="hidden text-sm text-slate-500 sm:block">Your recovery plan, explained simply</p>
         </div>
       </div>
-
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
-          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-          AWS Bedrock (OpenRouter)
+      <div class="flex shrink-0 items-center gap-2">
+        <span class="hidden flex-col items-end md:flex">
+          <span id="authUserName" class="text-base font-semibold text-slate-900"></span>
+          <span id="authUserRole" class="text-sm text-slate-500"></span>
         </span>
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
-          <span class="h-2 w-2 rounded-full bg-teal-500"></span>
-          Hey Koala Voice AI
-        </span>
-        <span id="healthBadge" class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-600">
-          <span id="healthDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
-          <span id="healthText">Checking API...</span>
-        </span>
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 font-semibold text-teal-800 ring-1 ring-inset ring-teal-600/20">
-          <span id="authUserName"></span>
-          <span id="authUserRole" class="font-medium text-teal-600"></span>
-        </span>
-        <button id="signOutBtn" type="button" onclick="authLogout()" class="btn-interactive rounded-full border border-slate-200 bg-white px-3 py-1 font-semibold text-slate-700 hover:bg-slate-50">
+        <button type="button" onclick="showView('voice')" class="btn-secondary hidden items-center gap-2 sm:inline-flex" aria-label="Open HeyKoala voice assistant">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg>
+          HeyKoala
+        </button>
+        <button id="signOutBtn" type="button" onclick="authLogout()" class="btn-interactive min-h-[3rem] rounded-lg border border-slate-300 bg-white px-3 font-semibold text-slate-800 hover:bg-slate-50 sm:px-4">
           Sign out
         </button>
       </div>
     </div>
   </header>
 
-  <main id="appMain" class="hidden mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-    <!-- Real-Time Emergency Red-Flag Alert Banner (Triggered by Voice Tool) -->
-    <section id="urgentAlertBanner" class="urgent-flash-banner mb-6 hidden rounded-2xl border-2 border-red-500 bg-gradient-to-r from-red-600 via-rose-600 to-red-700 p-5 text-white shadow-xl">
-      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-start gap-3.5">
-          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
-            <svg class="h-7 w-7 animate-pulse text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-            </svg>
-          </div>
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-md bg-white px-2 py-0.5 text-xs font-extrabold uppercase tracking-wider text-red-700">
-                Urgent Care Alert
-              </span>
-              <h2 class="font-display text-lg font-extrabold sm:text-xl">
-                Urgent Care Alert — Contact Doctor Immediately
-              </h2>
-            </div>
-            <p id="urgentAlertDetails" class="mt-1 text-sm text-red-50">
-              Emergency symptom reported during voice consultation.
-            </p>
-            <div id="urgentAlertList" class="mt-2 flex flex-wrap gap-2"></div>
-          </div>
-        </div>
-        <div class="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-          <span class="rounded-lg bg-black/25 px-3 py-1.5 text-xs font-semibold">
-            Seek Immediate ER / Call 108 or 112
-          </span>
-          <button
-            type="button"
-            onclick="dismissUrgentBanner()"
-            class="btn-interactive rounded-lg px-2 py-1 text-xs font-medium text-red-100 underline underline-offset-2 hover:text-white"
-          >
-            Acknowledge Alert
+  <div id="appMain" class="hidden">
+    <div id="sidebarOverlay" onclick="toggleSidebar(false)" class="fixed inset-0 z-30 hidden bg-slate-900/30 lg:hidden"></div>
+    <div class="flex">
+      <!-- Sidebar Navigation -->
+      <nav id="sidebar" aria-label="Main navigation" class="fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-slate-200 bg-white lg:sticky lg:top-[73px] lg:z-0 lg:h-[calc(100vh-73px)]">
+        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3 lg:hidden">
+          <span class="text-lg font-bold text-[#1e3a5f]">Menu</span>
+          <button type="button" onclick="toggleSidebar(false)" aria-label="Close menu" class="inline-flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50">
+            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
-      </div>
-    </section>
+        <div class="flex-1 space-y-1 overflow-y-auto p-3">
+          <button type="button" class="nav-item" data-nav="dashboard" onclick="showView('dashboard')">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955a1.126 1.126 0 011.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75" /></svg>
+            Dashboard
+          </button>
+          <button type="button" class="nav-item" data-nav="patients" onclick="showView('patients')">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
+            <span id="navPatientsLabel">Patients</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="discharge" onclick="showView('discharge')">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>
+            Discharge Summary
+          </button>
+          <button type="button" class="nav-item" data-nav="medications" onclick="showView('medications')">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5" /></svg>
+            Medications
+          </button>
+          <button type="button" class="nav-item" data-nav="followup" onclick="showView('followup')">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
+            Follow-up Visits
+          </button>
+          <button type="button" class="nav-item" data-nav="voice" onclick="showView('voice')">
+            <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg>
+            HeyKoala Voice
+          </button>
+        </div>
+        <div class="space-y-2 border-t border-slate-200 p-4 text-sm text-slate-600">
+          <p class="font-semibold text-slate-700">System status</p>
+          <p id="healthBadge" class="flex items-center gap-2"><span id="healthDot" class="h-2 w-2 rounded-full bg-amber-400"></span><span id="healthText">Checking API...</span></p>
+          <p class="flex items-center gap-2"><span class="h-2 w-2 rounded-full bg-teal-600"></span>AWS Bedrock (OpenRouter)</p>
+          <p class="flex items-center gap-2"><span class="h-2 w-2 rounded-full bg-teal-600"></span>Hey Koala Voice AI</p>
+        </div>
+      </nav>
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <!-- LEFT COLUMN: Discharge Input & Care Plan Dashboard -->
-      <div class="space-y-6 lg:col-span-8">
-        <!-- Upload / Paste / 1-Click Demo Card -->
-        <section id="uploadSectionCard" class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition-all sm:p-6">
-          <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
-              <h2 class="font-display text-lg font-bold text-slate-900">
-                1. Upload or Paste Hospital Discharge Summary
-              </h2>
-              <p class="mt-0.5 text-sm text-slate-500">
-                Upload a phone photo (PNG/JPG), PDF, or TXT to auto-generate your care plan, or load a sample in one click.
-              </p>
-            </div>
-            <button
-              id="sampleDemoBtn"
-              type="button"
-              onclick="loadSampleAndParse(event)"
-              class="btn-interactive inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-800 shadow-xs hover:bg-teal-100"
-            >
-              <svg class="h-4 w-4 text-teal-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
-              </svg>
-              <span>Load Sample Discharge Summary</span>
-            </button>
-          </div>
-
-          <form id="parseForm" class="mt-5 space-y-4">
-            <!-- Doctors attach the plan to a hospital they are authorized to review (hidden for patients) -->
-            <div id="doctorHospitalWrap" class="hidden">
-              <label for="doctorHospitalSelect" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Hospital
-              </label>
-              <select id="doctorHospitalSelect" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/10"></select>
-              <p id="doctorHospitalHint" class="mt-1 text-xs text-slate-400">Only doctors at this hospital can open the care plan.</p>
-            </div>
-            <!-- File Dropzone -->
-            <label
-              for="fileInput"
-              id="dropZone"
-              class="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/70 px-4 py-5 text-center transition-all hover:border-teal-400 hover:bg-teal-50/40 active:scale-[0.995]"
-            >
-              <svg class="h-8 w-8 text-teal-600" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
-              </svg>
-              <p class="mt-2 text-sm font-medium text-slate-700">
-                <span class="text-teal-700 underline decoration-teal-300 underline-offset-2">Choose a Photo (PNG/JPG), PDF, or TXT</span>
-                or drag and drop here (auto-parses on upload)
-              </p>
-              <div id="imagePreviewWrap" class="mt-3 hidden items-center gap-3 rounded-xl border border-teal-200 bg-white p-2 shadow-xs">
-                <img id="imagePreviewImg" alt="Uploaded discharge photo preview" class="h-14 w-14 rounded-lg object-cover ring-1 ring-slate-200" />
-                <div class="text-left text-xs">
-                  <p class="font-semibold text-teal-900">Phone Photo Ready for Clinical OCR</p>
-                  <p class="text-slate-500">Auto-rotates &amp; enhances contrast for medication accuracy</p>
-                </div>
-              </div>
-              <div id="selectedFileChip" class="mt-2 hidden inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 ring-1 ring-teal-200">
-                <span class="h-2 w-2 rounded-full bg-teal-500"></span>
-                <span id="selectedFileName"></span>
-              </div>
-              <p id="fileHintText" class="mt-1 text-xs text-slate-400">
-                Supports phone photos (.png, .jpg, .jpeg), PDFs (.pdf), and plain text (.txt)
-              </p>
-              <input id="fileInput" type="file" accept=".pdf,.txt,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,application/pdf,text/plain" class="hidden" />
-            </label>
-
-            <div>
-              <label for="dischargeText" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Or Paste Discharge Text Directly
-              </label>
-              <textarea
-                id="dischargeText"
-                rows="5"
-                placeholder="Paste hospital discharge notes, medications (e.g., Tab. Augmentin 625mg BD post-prandial), diet rules, and warning signs..."
-                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/10"
-              ></textarea>
-            </div>
-
-            <!-- Clear Inline Status / Error Alert Box -->
-            <div id="parseAlertBox" class="hidden rounded-xl border px-4 py-3 text-sm"></div>
-
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div id="parseProgressHint" class="flex items-center gap-2 text-xs text-slate-500">
-                <span id="parseProgressDot" class="h-2 w-2 rounded-full bg-slate-300"></span>
-                <span id="parseStatusMsg">Waiting for discharge summary</span>
-              </div>
-              <button
-                id="parseSubmitBtn"
-                type="submit"
-                class="btn-interactive inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-teal-600/25 hover:from-teal-700 hover:to-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <svg id="parseSpinner" class="hidden h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                </svg>
-                <span id="parseBtnLabel">Simplify Discharge Summary</span>
-              </button>
-            </div>
-          </form>
-        </section>
-
-        <!-- Empty State before Care Plan is Parsed -->
-        <section id="carePlanPlaceholder" class="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-8 text-center">
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-600">
-            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
-            </svg>
-          </div>
-          <h3 class="mt-3 font-display text-base font-bold text-slate-800">
-            Your Structured Care Plan Will Appear Here
-          </h3>
-          <p class="mx-auto mt-1 max-w-md text-sm text-slate-500">
-            Click <strong>"Load Sample Discharge Summary"</strong> above for a 5-second live demo, or upload your own hospital PDF.
-          </p>
-        </section>
-
-        <!-- Care Plan Dashboard -->
-        <section id="carePlanDashboard" class="hidden space-y-5">
-          <!-- Plain-Language Summary Card -->
-          <div class="animate-card rounded-2xl border border-teal-200/80 bg-gradient-to-br from-white to-teal-50/40 p-5 shadow-sm sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5">
-                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-white">
-                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                  </svg>
-                </span>
-                <div>
-                  <p class="text-xs font-semibold uppercase tracking-wider text-teal-700">Patient Care Plan</p>
-                  <h3 id="cpPatientName" class="font-display text-xl font-bold text-slate-900">—</h3>
-                </div>
-              </div>
-              <span id="cpSessionBadge" class="rounded-full bg-white px-3 py-1 font-mono text-xs text-slate-500 ring-1 ring-slate-200">
-                Session: —
-              </span>
-            </div>
-            <p id="cpPlainSummary" class="mt-4 text-base leading-relaxed text-slate-700"></p>
-          </div>
-
-          <!-- Medication Schedule Table -->
-          <div class="animate-card rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-6">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="font-display text-base font-bold text-slate-900 sm:text-lg">
-                  Daily Medication Schedule
-                </h3>
-                <p class="text-xs text-slate-500">
-                  Clear Morning / Afternoon / Night timing with food instructions
-                </p>
-              </div>
-              <span id="medCountBadge" class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                0 Medicines
-              </span>
-            </div>
-
-            <div class="mt-4 overflow-x-auto">
-              <table class="w-full min-w-[640px] border-collapse text-left text-sm">
-                <thead>
-                  <tr class="border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <th class="pb-3 pr-4">Medicine</th>
-                    <th class="pb-3 pr-4">Dose</th>
-                    <th class="pb-3 pr-4">Schedule</th>
-                    <th class="pb-3 pr-4">Food Rule</th>
-                    <th class="pb-3">Purpose</th>
-                  </tr>
-                </thead>
-                <tbody id="medicationsBody" class="divide-y divide-slate-100"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Diet & Activity + Red Flags Grid -->
-          <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <!-- Diet & Activity -->
-            <div class="animate-card rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-              <div class="flex items-center gap-2">
-                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
-                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </span>
-                <h3 class="font-display text-base font-bold text-slate-900">Diet &amp; Activity Do's / Don'ts</h3>
-              </div>
-              <ul id="dietActivityList" class="mt-3.5 space-y-2.5 text-sm text-slate-700"></ul>
-            </div>
-
-            <!-- Warning Signs -->
-            <div class="animate-card rounded-2xl border border-rose-200/80 bg-rose-50/40 p-5 shadow-sm">
-              <div class="flex items-center gap-2">
-                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
-                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-                  </svg>
-                </span>
-                <h3 class="font-display text-base font-bold text-rose-950">Warning Signs (Seek Urgent Care)</h3>
-              </div>
-              <ul id="redFlagsList" class="mt-3.5 space-y-2.5 text-sm text-rose-900"></ul>
-            </div>
-          </div>
-
-          <!-- Follow-Up Card -->
-          <div class="animate-card rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+      <main id="appContent" class="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <div class="mx-auto max-w-5xl">
+          <!-- Urgent alert (triggered by voice red-flag tool) — visible on every view -->
+          <section id="urgentAlertBanner" role="alert" class="urgent-flash-banner mb-6 hidden rounded-xl border-2 border-red-700 bg-red-700 p-5 text-white">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div class="flex items-start gap-3">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-                  <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
-                  </svg>
-                </span>
+                <svg class="h-8 w-8 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>
                 <div>
-                  <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Follow-Up Appointment</p>
-                  <p id="followUpDoctor" class="mt-0.5 font-display text-base font-bold text-slate-900">—</p>
-                  <p id="followUpNotes" class="mt-1 text-sm text-slate-600">—</p>
+                  <h2 class="text-xl font-bold">Urgent Care Alert — Contact Doctor Immediately</h2>
+                  <p id="urgentAlertDetails" class="mt-1 text-base text-red-50">Emergency symptom reported during voice consultation.</p>
+                  <div id="urgentAlertList" class="mt-2 flex flex-wrap gap-2"></div>
                 </div>
               </div>
-              <div class="shrink-0 rounded-xl bg-teal-50 px-4 py-2.5 text-left sm:text-right">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-teal-700">Scheduled Date</p>
-                <p id="followUpDate" class="mt-0.5 text-sm font-bold text-teal-950">—</p>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <!-- RIGHT COLUMN: Real-Time Hey Koala Voice AI Panel -->
-      <aside class="lg:col-span-4">
-        <div class="sticky top-24 space-y-5">
-          <section id="voicePanelCard" class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-            <!-- Header Gradient -->
-            <div class="bg-gradient-to-br from-teal-700 via-teal-600 to-emerald-600 px-5 py-5 text-white">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                  <div class="relative flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur">
-                    <span id="orbPulseRing" class="hidden absolute inset-0 rounded-xl border-2 border-emerald-200 orb-ring-active"></span>
-                    <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h2 class="font-display text-base font-bold">Hey Koala Voice AI</h2>
-                    <p class="text-xs text-teal-100">Strictly grounded in your care plan</p>
-                  </div>
-                </div>
-                <span id="callTimer" class="rounded-lg bg-black/20 px-2.5 py-1 font-mono text-xs font-semibold">
-                  00:00
-                </span>
-              </div>
-            </div>
-
-            <div class="p-5">
-              <!-- Pulsing Waveform Visualization -->
-              <div class="flex flex-col items-center justify-center rounded-xl bg-slate-50 px-4 py-5 ring-1 ring-inset ring-slate-200/70">
-                <div id="waveformContainer" class="flex h-12 items-center justify-center gap-1.5">
-                  <span class="wave-bar" style="animation-delay: 0.05s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.15s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.28s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.12s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.35s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.22s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.42s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.18s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.31s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.09s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.26s"></span>
-                  <span class="wave-bar" style="animation-delay: 0.14s"></span>
-                </div>
-                <p id="voiceStateLabel" class="mt-3 text-center text-sm font-semibold text-slate-700">
-                  Parse a discharge summary or click below
-                </p>
-                <p id="voiceSubLabel" class="mt-0.5 text-center text-xs text-slate-500">
-                  Ask about medicine timing, food rules, or symptoms
-                </p>
-              </div>
-
-              <!-- Voice Error / Tunnel Helper Box -->
-              <div id="voiceErrorBox" class="mt-3 hidden rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900">
-                <p id="voiceErrorText" class="font-medium"></p>
-                <div id="tunnelOverrideWrap" class="mt-2.5 hidden space-y-2 border-t border-rose-200/70 pt-2.5">
-                  <label for="tunnelOverrideInput" class="block font-semibold text-rose-950">
-                    Paste your active tunnel URL (from <code class="rounded bg-white/80 px-1">cloudflared tunnel --url http://127.0.0.1:8000</code>):
-                  </label>
-                  <div class="flex gap-2">
-                    <input
-                      id="tunnelOverrideInput"
-                      type="url"
-                      placeholder="https://your-new-tunnel.trycloudflare.com"
-                      class="w-full rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-500 focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onclick="startVoiceCall(event)"
-                      class="btn-interactive shrink-0 rounded-lg bg-teal-600 px-3 py-1.5 font-semibold text-white hover:bg-teal-700"
-                    >
-                      Retry
-                    </button>
-                  </div>
-                </div>
-                <div id="livekitOverrideWrap" class="mt-2.5 hidden space-y-2">
-                  <label for="livekitOverrideInput" class="block font-semibold text-rose-950">
-                    Paste your LiveKit WebSocket URL (wss://...):
-                  </label>
-                  <div class="flex gap-2">
-                    <input
-                      id="livekitOverrideInput"
-                      type="text"
-                      placeholder="wss://your-project.livekit.cloud"
-                      class="w-full rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-500 focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onclick="startVoiceCall(event)"
-                      class="btn-interactive shrink-0 rounded-lg bg-teal-600 px-3 py-1.5 font-semibold text-white hover:bg-teal-700"
-                    >
-                      Retry
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Call Controls (Never silently dead/disabled!) -->
-              <div class="mt-4 space-y-2.5">
-                <button
-                  id="startCallBtn"
-                  type="button"
-                  onclick="handleTalkButtonClick(event)"
-                  class="btn-interactive flex w-full items-center justify-center gap-2.5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3.5 text-sm font-bold text-teal-900 shadow-xs hover:bg-teal-100"
-                >
-                  <svg id="startCallIcon" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
-                  </svg>
-                  <svg id="startCallSpinner" class="hidden h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                  </svg>
-                  <span id="startCallBtnLabel">Talk to Discharge Assistant</span>
-                </button>
-
-                <div id="activeCallControls" class="hidden grid grid-cols-2 gap-2.5">
-                  <button
-                    id="muteBtn"
-                    type="button"
-                    onclick="toggleMute(event)"
-                    class="btn-interactive flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
-                    </svg>
-                    <span id="muteBtnText">Mute Mic</span>
-                  </button>
-                  <button
-                    id="endCallBtn"
-                    type="button"
-                    onclick="endVoiceCall(event)"
-                    class="btn-interactive flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-rose-700"
-                  >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                    <span>End Call</span>
-                  </button>
-                </div>
-
-                <button
-                  id="unlockAudioBtn"
-                  type="button"
-                  onclick="unlockAudioPlayback(event)"
-                  class="btn-interactive hidden w-full rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                >
-                  Tap to enable AI speaker audio
-                </button>
-              </div>
-
-              <!-- Live Status Panel -->
-              <div class="mt-5 border-t border-slate-100 pt-4">
-                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live Call Telemetry</p>
-                <dl class="mt-2.5 space-y-2 text-xs">
-                  <div class="flex items-center justify-between">
-                    <dt class="text-slate-500">Microphone</dt>
-                    <dd id="micStatusBadge" class="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                      <span id="micDot" class="h-2 w-2 rounded-full bg-slate-300"></span>
-                      <span id="micText">Inactive</span>
-                    </dd>
-                  </div>
-                  <div class="flex items-center justify-between">
-                    <dt class="text-slate-500">Room</dt>
-                    <dd id="roomNameText" class="max-w-[170px] truncate font-mono text-slate-600">—</dd>
-                  </div>
-                  <div class="flex items-center justify-between">
-                    <dt class="text-slate-500">Agent</dt>
-                    <dd id="agentNameText" class="max-w-[170px] truncate font-mono text-slate-600">—</dd>
-                  </div>
-                  <div class="flex items-center justify-between">
-                    <dt class="text-slate-500">Red-Flag Monitor</dt>
-                    <dd id="monitorStatusText" class="font-medium text-emerald-700">Standing by</dd>
-                  </div>
-                </dl>
-
-                <!-- Live Voice Transcript -->
-                <div id="transcriptBox" class="mt-4 hidden rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200/80">
-                  <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Live Voice Transcript
-                  </p>
-                  <div id="transcriptList" class="mt-2 max-h-44 space-y-2 overflow-y-auto text-xs"></div>
-                </div>
-
-                <!-- Recent Advisor Tool Activity -->
-                <div id="advisorFeedBox" class="mt-4 hidden rounded-xl bg-teal-50/70 p-3 ring-1 ring-teal-100">
-                  <p class="text-[11px] font-bold uppercase tracking-wider text-teal-800">
-                    Care Plan Advisor Verifications
-                  </p>
-                  <div id="advisorFeedList" class="mt-2 space-y-2 text-xs text-slate-700"></div>
-                </div>
+              <div class="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                <span class="rounded-lg bg-white px-3 py-2 text-base font-bold text-red-800">Call 108 or 112 now</span>
+                <button type="button" onclick="dismissUrgentBanner()" class="btn-interactive min-h-[3rem] rounded-lg border border-white/70 px-4 font-semibold text-white hover:bg-red-800">Acknowledge Alert</button>
               </div>
             </div>
           </section>
 
-          <!-- Sample Voice Prompts Hint -->
-          <section class="rounded-2xl border border-slate-200/80 bg-white/80 p-4 text-xs text-slate-600 shadow-sm">
-            <p class="font-semibold text-slate-800">Try asking Koala during the call:</p>
-            <ul class="mt-2 space-y-1.5 text-slate-600">
-              <li>• "Should I take Pan-D before or after breakfast?"</li>
-              <li>• "What does BD post-prandial mean for Augmentin?"</li>
-              <li>• "Can I lift groceries or drive this week?"</li>
-              <li class="text-rose-700">• Demo Red-Flag: "I suddenly have severe chest pain and a 102 fever."</li>
-            </ul>
+          <!-- ============ 1. DASHBOARD ============ -->
+          <section data-view="dashboard" class="view space-y-6">
+            <div>
+              <p id="dashToday" class="text-base text-slate-500"></p>
+              <h2 class="mt-1 text-2xl font-bold text-[#1e3a5f] sm:text-3xl">Hello, <span id="dashUserName">there</span></h2>
+              <p id="dashIntro" class="mt-2 text-lg text-slate-600">Here is a simple overview of your recovery plan.</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <button type="button" onclick="showView('medications')" class="card p-5 text-left hover:border-teal-600">
+                <p class="text-base font-medium text-slate-600">Medicines</p>
+                <p id="dashMedCount" class="mt-1 text-3xl font-bold text-[#1e3a5f]">—</p>
+                <p class="mt-1 text-sm text-teal-700">View schedule →</p>
+              </button>
+              <button type="button" onclick="showView('followup')" class="card p-5 text-left hover:border-teal-600">
+                <p class="text-base font-medium text-slate-600">Next follow-up</p>
+                <p id="dashFollowDate" class="mt-1 text-xl font-bold text-[#1e3a5f]">—</p>
+                <p class="mt-1 text-sm text-teal-700">View visit →</p>
+              </button>
+              <button type="button" onclick="showView('discharge')" class="card p-5 text-left hover:border-teal-600">
+                <p class="text-base font-medium text-slate-600">Warning signs</p>
+                <p id="dashFlagCount" class="mt-1 text-3xl font-bold text-red-700">—</p>
+                <p class="mt-1 text-sm text-teal-700">Know when to seek help →</p>
+              </button>
+              <button type="button" onclick="showView('discharge')" class="card p-5 text-left hover:border-teal-600">
+                <p class="text-base font-medium text-slate-600">Care plan</p>
+                <p id="dashPlanStatus" class="mt-1 text-xl font-bold text-slate-500">Not added yet</p>
+                <p class="mt-1 text-sm text-teal-700">Discharge summary →</p>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <div class="card p-6 lg:col-span-2">
+                <h3 class="text-xl font-bold text-slate-900">Today's medicines</h3>
+                <div id="dashMedList" class="mt-4">
+                  <div class="space-y-4">
+                    <p class="text-lg text-slate-600">No care plan yet. Add your hospital discharge summary to see your medicines here.</p>
+                    <div class="flex flex-wrap gap-3">
+                      <button type="button" onclick="showView('discharge')" class="btn-primary">Add discharge summary</button>
+                      <button type="button" onclick="loadSampleAndParse(event)" class="btn-secondary">Try a sample</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="card flex flex-col items-center justify-center gap-4 p-6 text-center">
+                <h3 class="text-xl font-bold text-slate-900">Have a question?</h3>
+                <p class="text-base text-slate-600">Ask HeyKoala about your medicines, food or symptoms.</p>
+                <button type="button" onclick="showView('voice')" aria-label="Open HeyKoala voice assistant" class="flex h-24 w-24 items-center justify-center rounded-full bg-[#1e3a5f] text-white hover:bg-[#172e4d]">
+                  <svg class="h-11 w-11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg>
+                </button>
+                <span class="text-base font-semibold text-[#1e3a5f]">Talk to HeyKoala</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============ 2. PATIENT MANAGEMENT ============ -->
+          <section data-view="patients" class="view hidden space-y-6">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="patientsTitle" class="text-2xl font-bold text-[#1e3a5f] sm:text-3xl">Patients</h2>
+                <p id="patientsIntro" class="mt-1 text-lg text-slate-600">Search and open discharge records.</p>
+              </div>
+              <button type="button" onclick="loadPatientRecords()" class="btn-secondary">Refresh list</button>
+            </div>
+            <div class="card grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
+              <div class="sm:col-span-2">
+                <label for="patientSearch" class="mb-1 block text-base font-semibold text-slate-700">Search</label>
+                <input id="patientSearch" type="search" placeholder="Name, hospital or document" class="field" oninput="renderPatientList()" />
+              </div>
+              <div>
+                <label for="patientFilter" class="mb-1 block text-base font-semibold text-slate-700">Status</label>
+                <select id="patientFilter" class="field" onchange="renderPatientList()">
+                  <option value="all">All records</option>
+                  <option value="ready">Ready</option>
+                  <option value="review">Needs review</option>
+                  <option value="processing">Processing</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
+              <div class="lg:col-span-2">
+                <p id="patientCount" class="mb-2 text-base text-slate-500"></p>
+                <ul id="patientList" class="space-y-3" aria-label="Patient records"></ul>
+              </div>
+              <div id="patientDetail" class="card p-6 lg:col-span-3" aria-live="polite">
+                <p class="text-lg text-slate-500">Select a record to see the details.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============ 3. DISCHARGE SUMMARY ============ -->
+          <section data-view="discharge" class="view hidden space-y-6">
+            <div>
+              <h2 class="text-2xl font-bold text-[#1e3a5f] sm:text-3xl">Discharge Summary</h2>
+              <p class="mt-1 text-lg text-slate-600">Add your hospital discharge report and we will explain it in plain language.</p>
+            </div>
+
+            <section id="uploadSectionCard" class="card p-5 sm:p-6">
+              <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div>
+                  <h3 class="text-xl font-bold text-slate-900">Upload or paste your discharge report</h3>
+                  <p class="mt-1 text-base text-slate-600">A phone photo (PNG/JPG), PDF or TXT file works.</p>
+                </div>
+                <button id="sampleDemoBtn" type="button" onclick="loadSampleAndParse(event)" class="btn-interactive btn-secondary inline-flex shrink-0 items-center justify-center gap-2">
+                  Load Sample Discharge Summary
+                </button>
+              </div>
+
+              <form id="parseForm" class="mt-5 space-y-5">
+                <div id="doctorHospitalWrap" class="hidden">
+                  <label for="doctorHospitalSelect" class="mb-1 block text-base font-semibold text-slate-700">Hospital</label>
+                  <select id="doctorHospitalSelect" class="field"></select>
+                  <p id="doctorHospitalHint" class="mt-1 text-sm text-slate-500">Only doctors at this hospital can open the care plan.</p>
+                </div>
+                <label for="fileInput" id="dropZone" class="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center hover:border-teal-600 hover:bg-teal-50/40">
+                  <svg class="h-10 w-10 text-teal-700" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" /></svg>
+                  <p class="mt-2 text-lg font-semibold text-[#1e3a5f]">Choose a file</p>
+                  <p class="text-base text-slate-600">or drag and drop it here (it is read automatically)</p>
+                  <div id="imagePreviewWrap" class="mt-3 hidden items-center gap-3 rounded-lg border border-teal-200 bg-white p-2">
+                    <img id="imagePreviewImg" alt="Uploaded discharge photo preview" class="h-16 w-16 rounded object-cover ring-1 ring-slate-200" />
+                    <div class="text-left text-sm">
+                      <p class="font-semibold text-teal-900">Photo ready to read</p>
+                      <p class="text-slate-500">Auto-rotates &amp; enhances contrast for medication accuracy</p>
+                    </div>
+                  </div>
+                  <div id="selectedFileChip" class="mt-2 hidden inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-sm font-semibold text-teal-800 ring-1 ring-teal-200">
+                    <span class="h-2 w-2 rounded-full bg-teal-600"></span>
+                    <span id="selectedFileName"></span>
+                  </div>
+                  <p id="fileHintText" class="mt-1 text-sm text-slate-500">Supports phone photos (.png, .jpg, .jpeg), PDFs (.pdf), and plain text (.txt)</p>
+                  <input id="fileInput" type="file" accept=".pdf,.txt,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,application/pdf,text/plain" class="hidden" />
+                </label>
+
+                <div>
+                  <label for="dischargeText" class="mb-1 block text-base font-semibold text-slate-700">Or paste the discharge text</label>
+                  <textarea id="dischargeText" rows="5" placeholder="Paste hospital discharge notes, medicines (e.g., Tab. Augmentin 625mg BD after food), diet rules and warning signs..." class="field"></textarea>
+                </div>
+
+                <div id="parseAlertBox" class="hidden rounded-lg border px-4 py-3 text-base"></div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div id="parseProgressHint" class="flex items-center gap-2 text-base text-slate-500">
+                    <span id="parseProgressDot" class="h-2 w-2 rounded-full bg-slate-300"></span>
+                    <span id="parseStatusMsg">Waiting for discharge summary</span>
+                  </div>
+                  <button id="parseSubmitBtn" type="submit" class="btn-interactive btn-primary inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-60">
+                    <svg id="parseSpinner" class="hidden h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+                    <span id="parseBtnLabel">Simplify Discharge Summary</span>
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section id="carePlanPlaceholder" class="rounded-xl border border-dashed border-slate-300 p-8 text-center">
+              <h3 class="text-xl font-bold text-slate-800">Your care plan will appear here</h3>
+              <p class="mx-auto mt-2 max-w-md text-base text-slate-600">Upload your discharge report above, or press <strong>Load Sample Discharge Summary</strong> to try it out.</p>
+            </section>
+
+            <section id="carePlanDashboard" class="hidden space-y-6">
+              <div class="card border-l-4 border-l-teal-700 p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p class="text-base font-semibold text-teal-800">Patient care plan</p>
+                    <h3 id="cpPatientName" class="text-2xl font-bold text-[#1e3a5f]">—</h3>
+                  </div>
+                  <span id="cpSessionBadge" class="rounded-full bg-slate-100 px-3 py-1 font-mono text-sm text-slate-600">Session: —</span>
+                </div>
+                <h4 class="mt-5 text-lg font-bold text-slate-900">What happened, in simple words</h4>
+                <p id="cpPlainSummary" class="mt-2 text-lg leading-relaxed text-slate-700"></p>
+              </div>
+              <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <div class="card p-6">
+                  <h3 class="text-xl font-bold text-slate-900">Diet &amp; activity instructions</h3>
+                  <ul id="dietActivityList" class="mt-4 space-y-3 text-lg text-slate-700"></ul>
+                </div>
+                <div class="card border-red-200 bg-red-50/40 p-6">
+                  <h3 class="text-xl font-bold text-red-900">Warning signs — get urgent care</h3>
+                  <ul id="redFlagsList" class="mt-4 space-y-3 text-lg text-red-950"></ul>
+                  <p class="mt-4 text-base font-semibold text-red-800">Emergency: call 108 or 112.</p>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <!-- ============ 4. MEDICATION MANAGEMENT ============ -->
+          <section data-view="medications" class="view hidden space-y-6">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 class="text-2xl font-bold text-[#1e3a5f] sm:text-3xl">Medications</h2>
+                <p class="mt-1 text-lg text-slate-600">When to take each medicine, how much, and with or without food.</p>
+              </div>
+              <span id="medCountBadge" class="rounded-full bg-teal-50 px-4 py-1.5 text-base font-semibold text-teal-800 ring-1 ring-teal-200">0 Medicines</span>
+            </div>
+            <div id="medTimeGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"></div>
+            <div id="medicationsBody" class="space-y-4">
+              <div class="rounded-xl border border-dashed border-slate-300 p-8 text-center">
+                <p class="text-lg text-slate-600">No medicines yet. Add your discharge summary first.</p>
+                <button type="button" onclick="showView('discharge')" class="btn-primary mt-4">Add discharge summary</button>
+              </div>
+            </div>
+            <p class="rounded-lg bg-slate-50 p-4 text-base text-slate-700">Always follow your doctor's prescription. Do not stop or change a medicine without asking your doctor.</p>
+          </section>
+
+          <!-- ============ 5. FOLLOW-UP APPOINTMENTS ============ -->
+          <section data-view="followup" class="view hidden space-y-6">
+            <div>
+              <h2 class="text-2xl font-bold text-[#1e3a5f] sm:text-3xl">Follow-up Visits</h2>
+              <p class="mt-1 text-lg text-slate-600">Your next appointment and what to bring.</p>
+            </div>
+            <div class="card p-6">
+              <p class="text-base font-semibold text-teal-800">Upcoming visit</p>
+              <div class="mt-3 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <p id="followUpDoctor" class="text-2xl font-bold text-[#1e3a5f]">—</p>
+                  <p id="followUpNotes" class="mt-2 text-lg text-slate-700">Add your discharge summary to see your follow-up details.</p>
+                </div>
+                <div class="shrink-0 rounded-lg border border-teal-200 bg-teal-50 px-5 py-4">
+                  <p class="text-base font-semibold text-teal-800">Date</p>
+                  <p id="followUpDate" class="mt-1 text-xl font-bold text-teal-950">—</p>
+                </div>
+              </div>
+            </div>
+            <div class="card p-6">
+              <h3 class="text-xl font-bold text-slate-900">Reminders before your visit</h3>
+              <p class="mt-1 text-base text-slate-500">Tick each one when done. Saved on this device.</p>
+              <ul id="followUpReminders" class="mt-4 space-y-3"></ul>
+            </div>
+          </section>
+
+          <!-- ============ 6. HEYKOALA VOICE ASSISTANT ============ -->
+          <section data-view="voice" class="view hidden space-y-6">
+            <div>
+              <h2 class="text-2xl font-bold text-[#1e3a5f] sm:text-3xl">HeyKoala Voice Assistant</h2>
+              <p class="mt-1 text-lg text-slate-600">Press the microphone and speak. Koala only answers from your care plan.</p>
+            </div>
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
+              <section id="voicePanelCard" class="card overflow-hidden lg:col-span-3">
+                <div class="flex items-center justify-between bg-[#1e3a5f] px-5 py-4 text-white">
+                  <div class="flex items-center gap-3">
+                    <div class="relative flex h-10 w-10 items-center justify-center rounded-lg bg-white/15">
+                      <span id="orbPulseRing" class="hidden absolute inset-0 rounded-lg border-2 border-teal-200 orb-ring-active"></span>
+                      <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg>
+                    </div>
+                    <div>
+                      <h3 class="text-lg font-bold">Hey Koala Voice AI</h3>
+                      <p class="text-sm text-slate-200">Grounded in your care plan</p>
+                    </div>
+                  </div>
+                  <span id="callTimer" class="rounded bg-black/20 px-3 py-1 font-mono text-base font-semibold" aria-label="Call duration">00:00</span>
+                </div>
+
+                <div class="p-5 sm:p-6">
+                  <div class="flex flex-col items-center rounded-lg bg-slate-50 px-4 py-5 ring-1 ring-inset ring-slate-200">
+                    <div id="waveformContainer" class="flex h-12 items-center justify-center gap-1.5" aria-hidden="true">
+                      <span class="wave-bar" style="animation-delay: 0.05s"></span><span class="wave-bar" style="animation-delay: 0.15s"></span><span class="wave-bar" style="animation-delay: 0.28s"></span><span class="wave-bar" style="animation-delay: 0.12s"></span><span class="wave-bar" style="animation-delay: 0.35s"></span><span class="wave-bar" style="animation-delay: 0.22s"></span><span class="wave-bar" style="animation-delay: 0.42s"></span><span class="wave-bar" style="animation-delay: 0.18s"></span><span class="wave-bar" style="animation-delay: 0.31s"></span><span class="wave-bar" style="animation-delay: 0.09s"></span>
+                    </div>
+                    <p id="voiceStateLabel" class="mt-3 text-center text-lg font-semibold text-slate-800" aria-live="polite">Add a discharge summary or press the microphone</p>
+                    <p id="voiceSubLabel" class="mt-1 text-center text-base text-slate-600">Ask about medicine timing, food rules, or symptoms</p>
+                  </div>
+
+                  <div id="voiceErrorBox" class="mt-4 hidden rounded-lg border border-rose-200 bg-rose-50 p-4 text-base text-rose-900" role="alert">
+                    <p id="voiceErrorText" class="font-medium"></p>
+                    <div id="tunnelOverrideWrap" class="mt-3 hidden space-y-2 border-t border-rose-200 pt-3">
+                      <label for="tunnelOverrideInput" class="block text-sm font-semibold text-rose-950">Paste your active tunnel URL (from <code class="rounded bg-white px-1">cloudflared tunnel --url http://127.0.0.1:8000</code>):</label>
+                      <div class="flex gap-2">
+                        <input id="tunnelOverrideInput" type="url" placeholder="https://your-new-tunnel.trycloudflare.com" class="field" />
+                        <button type="button" onclick="startVoiceCall(event)" class="btn-interactive btn-primary shrink-0">Retry</button>
+                      </div>
+                    </div>
+                    <div id="livekitOverrideWrap" class="mt-3 hidden space-y-2">
+                      <label for="livekitOverrideInput" class="block text-sm font-semibold text-rose-950">Paste your LiveKit WebSocket URL (wss://...):</label>
+                      <div class="flex gap-2">
+                        <input id="livekitOverrideInput" type="text" placeholder="wss://your-project.livekit.cloud" class="field" />
+                        <button type="button" onclick="startVoiceCall(event)" class="btn-interactive btn-primary shrink-0">Retry</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="mt-5 space-y-3">
+                    <button id="startCallBtn" type="button" onclick="handleTalkButtonClick(event)" class="btn-interactive flex w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-teal-200 bg-teal-50 px-4 py-6 text-lg font-bold text-teal-900 hover:bg-teal-100">
+                      <span class="flex h-20 w-20 items-center justify-center rounded-full bg-[#1e3a5f] text-white">
+                        <svg id="startCallIcon" class="h-10 w-10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg>
+                        <svg id="startCallSpinner" class="hidden h-10 w-10 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+                      </span>
+                      <span id="startCallBtnLabel">Talk to Discharge Assistant</span>
+                    </button>
+
+                    <div id="activeCallControls" class="hidden grid grid-cols-2 gap-3">
+                      <button id="muteBtn" type="button" onclick="toggleMute(event)" class="btn-interactive flex min-h-[3.5rem] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-lg font-semibold text-slate-800 hover:bg-slate-50">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg>
+                        <span id="muteBtnText">Mute Mic</span>
+                      </button>
+                      <button id="endCallBtn" type="button" onclick="endVoiceCall(event)" class="btn-interactive flex min-h-[3.5rem] items-center justify-center gap-2 rounded-lg bg-red-700 px-3 text-lg font-semibold text-white hover:bg-red-800">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                        <span>End Call</span>
+                      </button>
+                    </div>
+
+                    <button id="unlockAudioBtn" type="button" onclick="unlockAudioPlayback(event)" class="btn-interactive hidden min-h-[3rem] w-full rounded-lg border border-amber-300 bg-amber-50 px-3 text-base font-semibold text-amber-900 hover:bg-amber-100">
+                      Tap to enable AI speaker audio
+                    </button>
+                  </div>
+
+                  <div id="transcriptBox" class="mt-5 hidden rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200">
+                    <p class="text-base font-bold text-slate-700">Live Voice Transcript</p>
+                    <div id="transcriptList" class="mt-2 max-h-64 space-y-2 overflow-y-auto text-base"></div>
+                  </div>
+                </div>
+              </section>
+
+              <div class="space-y-6 lg:col-span-2">
+                <section class="card p-5">
+                  <h3 class="text-lg font-bold text-slate-900">Things you can ask</h3>
+                  <ul class="mt-3 space-y-2 text-base text-slate-700">
+                    <li>• "Should I take Pan-D before or after breakfast?"</li>
+                    <li>• "What does BD post-prandial mean for Augmentin?"</li>
+                    <li>• "Can I lift groceries or drive this week?"</li>
+                    <li class="text-red-800">• Demo red-flag: "I suddenly have severe chest pain and a 102 fever."</li>
+                  </ul>
+                </section>
+                <div id="advisorFeedBox" class="card hidden p-5">
+                  <p class="text-base font-bold text-teal-900">Care Plan Advisor Verifications</p>
+                  <div id="advisorFeedList" class="mt-2 space-y-2 text-sm text-slate-700"></div>
+                </div>
+                <section class="card p-5">
+                  <h3 class="text-base font-bold text-slate-700">Call status</h3>
+                  <dl class="mt-3 space-y-2 text-sm">
+                    <div class="flex items-center justify-between gap-2"><dt class="text-slate-500">Microphone</dt><dd id="micStatusBadge" class="inline-flex items-center gap-1.5 font-medium text-slate-700"><span id="micDot" class="h-2 w-2 rounded-full bg-slate-300"></span><span id="micText">Inactive</span></dd></div>
+                    <div class="flex items-center justify-between gap-2"><dt class="text-slate-500">Room</dt><dd id="roomNameText" class="max-w-[170px] truncate font-mono text-slate-600">—</dd></div>
+                    <div class="flex items-center justify-between gap-2"><dt class="text-slate-500">Agent</dt><dd id="agentNameText" class="max-w-[170px] truncate font-mono text-slate-600">—</dd></div>
+                    <div class="flex items-center justify-between gap-2"><dt class="text-slate-500">Red-Flag Monitor</dt><dd id="monitorStatusText" class="font-medium text-emerald-700">Standing by</dd></div>
+                  </dl>
+                </section>
+              </div>
+            </div>
           </section>
         </div>
-      </aside>
+      </main>
     </div>
-  </main>
+  </div>
 
   <!-- Hidden container for LiveKit remote audio tracks -->
   <div id="remoteAudioContainer" class="hidden"></div>
 
   <!-- Safety Disclaimer Footer -->
-  <footer class="mt-12 border-t border-slate-200/80 bg-white/70 py-5">
-    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 text-center text-xs text-slate-500 sm:flex-row sm:px-6 lg:px-8 sm:text-left">
-      <p>
-        <strong>Medical Disclaimer:</strong> Discharge Assistant only simplifies your doctor's written hospital discharge instructions and does not diagnose conditions, alter prescriptions, or replace professional medical advice.
-      </p>
-      <p class="shrink-0 font-medium text-slate-600">
-        Built by Team Zerotrace • ForgeX 2026
-      </p>
+  <footer class="border-t border-slate-200 bg-white py-5">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 text-center text-sm text-slate-600 sm:flex-row sm:px-6 sm:text-left lg:px-8">
+      <p><strong>Medical Disclaimer:</strong> Discharge Assistant only simplifies your doctor's written discharge instructions. It does not diagnose, change prescriptions, or replace medical advice.</p>
+      <p class="shrink-0 font-medium">Built by Team Zerotrace • ForgeX 2026</p>
     </div>
   </footer>
 
@@ -964,6 +778,7 @@
       document.getElementById('appHeader').classList.remove('hidden');
       document.getElementById('appMain').classList.remove('hidden');
       await setupDoctorHospitals();
+      if (typeof onAppEntered === 'function') onAppEntered(user);
     }
 
     async function setupDoctorHospitals() {
@@ -1224,7 +1039,7 @@
         info: 'border-teal-200 bg-white text-slate-800',
       };
       const toast = document.createElement('div');
-      toast.className = `animate-toast rounded-xl border px-4 py-3 text-xs font-semibold shadow-lg backdrop-blur ${styles[type] || styles.info}`;
+      toast.className = `animate-toast rounded-lg border px-4 py-3 text-base font-semibold shadow-md ${styles[type] || styles.info}`;
       toast.textContent = message;
       container.appendChild(toast);
       setTimeout(() => {
@@ -1349,16 +1164,16 @@
 
       if (isLoading) {
         parseProgressDot.className = 'h-2.5 w-2.5 animate-ping rounded-full bg-teal-500';
-        parseStatusMsg.className = 'text-xs font-semibold text-teal-700';
+        parseStatusMsg.className = 'text-base font-semibold text-teal-700';
       } else if (statusType === 'error') {
         parseProgressDot.className = 'h-2.5 w-2.5 rounded-full bg-rose-500';
-        parseStatusMsg.className = 'text-xs font-semibold text-rose-600';
+        parseStatusMsg.className = 'text-base font-semibold text-rose-600';
       } else if (statusType === 'success') {
         parseProgressDot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-500';
-        parseStatusMsg.className = 'text-xs font-semibold text-emerald-700';
+        parseStatusMsg.className = 'text-base font-semibold text-emerald-700';
       } else {
         parseProgressDot.className = 'h-2 w-2 rounded-full bg-slate-300';
-        parseStatusMsg.className = 'text-xs text-slate-500';
+        parseStatusMsg.className = 'text-base text-slate-500';
       }
     }
 
@@ -1445,7 +1260,7 @@
         renderCarePlan(currentSessionId, currentCarePlan);
         enableVoiceReadyState();
         setParsingState(false, 'Care plan ready! You can now talk to Koala.', 'success');
-        showParseAlert(`Care plan generated for ${currentCarePlan.patient_name}. Click "Talk to Discharge Assistant" on the right to start your voice call.`, 'success');
+        showParseAlert(`Care plan generated for ${currentCarePlan.patient_name}. Open "HeyKoala Voice" in the menu to ask questions by voice.`, 'success');
         showToast(`Care plan ready for ${currentCarePlan.patient_name}!`, 'success');
         return true;
       } catch (err) {
@@ -1501,24 +1316,34 @@
               const badges = getTimingBadges(med.timing)
                 .map(
                   (b) =>
-                    `<span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${b.cls}">${escapeHtml(b.label)}</span>`
+                    `<span class="inline-flex items-center rounded-md px-2.5 py-1 text-base font-semibold ring-1 ring-inset ${b.cls}">${escapeHtml(b.label)}</span>`
                 )
                 .join(' ');
               return `
-                <tr class="align-top transition hover:bg-slate-50/70">
-                  <td class="py-3.5 pr-4 font-semibold text-slate-900">${escapeHtml(med.name)}</td>
-                  <td class="py-3.5 pr-4 whitespace-nowrap text-slate-700">${escapeHtml(med.dosage)}</td>
-                  <td class="py-3.5 pr-4">
-                    <div class="flex flex-wrap gap-1">${badges}</div>
-                    <p class="mt-1 text-xs text-slate-500">${escapeHtml(med.timing)}</p>
-                  </td>
-                  <td class="py-3.5 pr-4 text-slate-700">${escapeHtml(med.food_instructions)}</td>
-                  <td class="py-3.5 text-slate-600">${escapeHtml(med.purpose)}</td>
-                </tr>
+                <article class="card p-5">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 class="text-xl font-bold text-[#1e3a5f]">${escapeHtml(med.name)}</h3>
+                      <p class="mt-1 text-base text-slate-600">${escapeHtml(med.purpose)}</p>
+                    </div>
+                    <span class="rounded-lg bg-slate-100 px-3 py-1 text-lg font-semibold text-slate-900">${escapeHtml(med.dosage)}</span>
+                  </div>
+                  <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <dt class="text-base font-semibold text-slate-500">When to take</dt>
+                      <dd class="mt-1 flex flex-wrap gap-2">${badges}</dd>
+                      <dd class="mt-1 text-base text-slate-700">${escapeHtml(med.timing)}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-base font-semibold text-slate-500">Food</dt>
+                      <dd class="mt-1 text-lg text-slate-800">${escapeHtml(med.food_instructions)}</dd>
+                    </div>
+                  </dl>
+                </article>
               `;
             })
             .join('')
-        : '<tr><td colspan="5" class="py-4 text-center text-slate-400">No medications listed.</td></tr>';
+        : '<p class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-lg text-slate-600">No medications listed in this discharge summary.</p>';
 
       const dietList = document.getElementById('dietActivityList');
       const dietItems = Array.isArray(plan.diet_and_activity) ? plan.diet_and_activity : [];
@@ -1554,14 +1379,15 @@
       document.getElementById('followUpDoctor').textContent = followUp.doctor || 'Attending Doctor';
       document.getElementById('followUpDate').textContent = followUp.date || 'As scheduled';
       document.getElementById('followUpNotes').textContent = followUp.notes || '';
+      if (typeof updateOverview === 'function') updateOverview(sessionId, plan);
     }
 
     function enableVoiceReadyState() {
       const startBtn = document.getElementById('startCallBtn');
-      startBtn.className = 'btn-interactive flex w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 px-4 py-3.5 text-sm font-bold text-white shadow-md shadow-teal-600/20 hover:from-teal-700 hover:to-emerald-700';
+      startBtn.className = 'btn-interactive flex w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-teal-700 bg-teal-50 px-4 py-6 text-lg font-bold text-slate-900 hover:bg-teal-100';
       document.getElementById('startCallBtnLabel').textContent = 'Talk to Discharge Assistant';
       document.getElementById('voiceErrorBox').classList.add('hidden');
-      setVoiceVisualState('ready', `Ready for ${currentCarePlan.patient_name}`, 'Click below to talk with Koala');
+      setVoiceVisualState('ready', `Ready for ${currentCarePlan.patient_name}`, 'Press the microphone to talk with Koala');
       document.getElementById('monitorStatusText').textContent = 'Armed (polls every 2s in call)';
     }
 
@@ -1609,6 +1435,7 @@
           const ok = await submitDischargeForParsing();
           if (!ok) return;
         } else {
+          if (typeof showView === 'function') showView('discharge');
           const sampleBtn = document.getElementById('sampleDemoBtn');
           const uploadCard = document.getElementById('uploadSectionCard');
           uploadCard.classList.remove('animate-shake');
@@ -1618,7 +1445,7 @@
           setTimeout(() => sampleBtn.classList.remove('ring-4', 'ring-teal-300'), 1800);
 
           const msg = 'Upload a discharge summary or click "Load Sample Discharge Summary" first so Koala knows your care plan.';
-          setVoiceVisualState('idle', 'Care plan needed first', 'Upload a file or click Load Sample on the left');
+          setVoiceVisualState('idle', 'Care plan needed first', 'Add a file or press Load Sample in Discharge Summary');
           showVoiceError(msg, false);
           showToast(msg, 'warning');
           return;
@@ -1756,6 +1583,52 @@
       document.getElementById('unlockAudioBtn').classList.add('hidden');
     }
 
+    // LiveKit DisconnectReason codes (from the bundled SDK) → plain-language causes.
+    const DISCONNECT_REASONS = {
+      2: 'another session joined with the same identity',
+      3: 'the voice server shut down',
+      4: 'the call was removed by the server',
+      5: 'the voice room was deleted (the Koala agent could not start)',
+      7: 'joining the voice room failed',
+      9: 'the connection to the voice server closed',
+      10: 'the voice room was closed (the Koala agent could not start)',
+      14: 'the connection timed out',
+      15: 'audio could not be sent or received (media failure)',
+      16: 'the Koala voice agent reported an error',
+    };
+
+    function describeDisconnect(reason, fallback, webhookUrl) {
+      const why = DISCONNECT_REASONS[reason];
+      const hint = webhookUrl ? ` Hey Koala must be able to reach ${webhookUrl} to load the agent — check that your tunnel is running.` : '';
+      return why ? `Call ended: ${why}.${hint}` : `${fallback}${hint}`;
+    }
+
+    function getMicCapture(room) {
+      const pub = room?.localParticipant?.getTrackPublication?.('microphone');
+      const track = pub?.track?.mediaStreamTrack;
+      return { track: track && track.readyState === 'live' ? track : null };
+    }
+
+    // Resolves once the Koala agent is present in the room; rejects if the room closes or it never joins.
+    function waitForAgent(call, room, timeoutMs, getReason, webhookUrl) {
+      return new Promise((resolve, reject) => {
+        const startedAt = Date.now();
+        const timer = setInterval(() => {
+          const agentPresent = Array.from(room?.remoteParticipants?.values?.() || []).some((p) => p.isAgent);
+          if (!call.isActive) {
+            clearInterval(timer);
+            reject(new Error(describeDisconnect(getReason(), 'The call ended before the Koala agent joined.', webhookUrl)));
+          } else if (agentPresent || ['listening', 'thinking', 'speaking'].includes(call.status)) {
+            clearInterval(timer);
+            resolve();
+          } else if (Date.now() - startedAt > timeoutMs) {
+            clearInterval(timer);
+            reject(new Error(describeDisconnect(null, `The Koala voice agent did not join within ${Math.round(timeoutMs / 1000)} seconds.`, webhookUrl)));
+          }
+        }, 250);
+      });
+    }
+
     async function startVoiceCall() {
       if (!currentSessionId || isConnectingCall) return;
 
@@ -1782,6 +1655,20 @@
       const customTunnelUrl = (document.getElementById('tunnelOverrideInput')?.value || '').trim();
 
       try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error('Microphone access is not supported here. Open this page over HTTPS or localhost.');
+        }
+
+        const micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+          video: false,
+        });
+        micStream.getTracks().forEach((track) => track.stop());
+
         const res = await authFetch('/api/start-call', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1808,8 +1695,9 @@
           throw new Error('HeyKoala client SDK failed to load.');
         }
 
-        koalaCall = customLivekitUrl
-          ? new HeyKoalaCall({ serverUrl: customLivekitUrl })
+        const livekitUrl = customLivekitUrl || data.livekit_url || '';
+        koalaCall = livekitUrl
+          ? new HeyKoalaCall({ serverUrl: livekitUrl })
           : new HeyKoalaCall();
 
         koalaCall.on('status', (status) => {
@@ -1846,15 +1734,36 @@
           cleanupCallUI('Call Ended', 'Click below to talk again whenever needed');
         });
 
-        await koalaCall.start({ token: data.token });
+        // start() creates the LiveKit room synchronously; capture the disconnect reason
+        // because the SDK tears the call down silently when the room closes.
+        const call = koalaCall;
+        let disconnectReason = null;
+        const startPromise = call.start({ token: data.token });
+        const room = call.room;
+        room?.on('disconnected', (reason) => { disconnectReason = reason; });
+        await startPromise;
 
-        if (!koalaCall || !koalaCall.isActive) {
-          return;
+        if (!call.isActive) {
+          throw new Error(describeDisconnect(disconnectReason, 'The voice room closed while connecting.', data.webhook_url));
         }
 
-        isMuted = Boolean(koalaCall.isMuted);
+        // Verify the microphone is really capturing and published to the room.
+        const mic = getMicCapture(room);
+        if (!mic.track) {
+          throw new Error('The microphone is not capturing audio (no audio track was published). Check the browser microphone permission and try again.');
+        }
+        mic.track.addEventListener('ended', () => {
+          setMicStatus('Stopped', 'bg-rose-500');
+          showVoiceError('The microphone stopped capturing audio (device unplugged or permission revoked).', false);
+        });
+        isMuted = Boolean(call.isMuted);
         document.getElementById('muteBtnText').textContent = isMuted ? 'Unmute Mic' : 'Mute Mic';
         setMicStatus(isMuted ? 'Muted' : 'Live (Krisp NC)', isMuted ? 'bg-amber-500' : 'bg-emerald-500');
+
+        // Room joined + mic live; the call only works once the Koala agent joins.
+        setVoiceVisualState('connecting', 'Waiting for Koala to join...', 'Microphone is on — the voice agent is joining');
+        await waitForAgent(call, room, 25000, () => disconnectReason, data.webhook_url);
+        if (koalaCall !== call || !call.isActive) return;
 
         startBtn.classList.add('hidden');
         activeControls.classList.remove('hidden');
@@ -1865,9 +1774,22 @@
         startSessionPolling();
         showToast('Voice call connected! Say hello to Koala.', 'success');
       } catch (err) {
+        if (koalaCall?.isActive) koalaCall.end().catch(() => {});
         cleanupCallUI('Connection Failed', 'See details below');
-        showVoiceError(err.message || 'Could not join voice room', false, Boolean(err.needsTunnelUrl));
-        showToast(err.message || 'Voice call failed', 'error');
+        // HeyKoalaError wraps the real cause (e.g. the getUserMedia DOMException).
+        const cause = err?.cause;
+        const errName = cause?.name || err?.name;
+        let message = err.message || 'Could not join voice room';
+        if (cause?.message && !message.includes(cause.message)) message = `${message}: ${cause.message}`;
+        if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+          message = 'Microphone permission was denied. Allow microphone access for this site, then try again.';
+        } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+          message = 'No microphone was found. Connect or enable a microphone, then try again.';
+        } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+          message = 'The microphone is busy or unavailable. Close other apps using it, then try again.';
+        }
+        showVoiceError(message, false, Boolean(err.needsTunnelUrl));
+        showToast(message, 'error');
       } finally {
         isConnectingCall = false;
         startIcon.classList.remove('hidden');
@@ -1912,6 +1834,270 @@
       koalaCall = null;
       isMuted = false;
     }
+  </script>
+  <script>
+    // ---------------------------------------------------------------------
+    // UI shell (frontend only): view navigation, dashboard overview,
+    // patient records list, follow-up reminders. Uses existing APIs only.
+    // ---------------------------------------------------------------------
+    const VIEWS = ['dashboard', 'patients', 'discharge', 'medications', 'followup', 'voice'];
+    let patientRecords = [];
+    let patientLoadState = 'idle';
+    let selectedPatientId = null;
+    let sessionRecord = null;
+
+    function showView(name) {
+      if (!VIEWS.includes(name)) name = 'dashboard';
+      document.querySelectorAll('[data-view]').forEach((s) => s.classList.toggle('hidden', s.dataset.view !== name));
+      document.querySelectorAll('[data-nav]').forEach((b) => {
+        if (b.dataset.nav === name) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
+      toggleSidebar(false);
+      if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
+      window.scrollTo(0, 0);
+      if (name === 'patients' && patientLoadState === 'idle') loadPatientRecords();
+    }
+
+    function toggleSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const isOpen = open === undefined ? !sb.classList.contains('sidebar-open') : open;
+      sb.classList.toggle('sidebar-open', isOpen);
+      document.getElementById('sidebarOverlay').classList.toggle('hidden', !isOpen);
+      document.getElementById('navToggle').setAttribute('aria-expanded', String(isOpen));
+    }
+
+    window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleSidebar(false); });
+
+    function onAppEntered(user) {
+      const isDoctor = user.role === 'doctor';
+      const first = (user.full_name || '').trim().split(/\s+/)[0];
+      document.getElementById('dashUserName').textContent = first || 'there';
+      document.getElementById('dashToday').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      document.getElementById('dashIntro').textContent = isDoctor
+        ? "Review your patients' discharge plans and care instructions."
+        : 'Here is a simple overview of your recovery plan.';
+      document.getElementById('navPatientsLabel').textContent = isDoctor ? 'Patients' : 'My Records';
+      document.getElementById('patientsTitle').textContent = isDoctor ? 'Patients' : 'My Records';
+      document.getElementById('patientsIntro').textContent = isDoctor
+        ? 'Search, filter and open discharge records for your hospital.'
+        : 'Your discharge documents and care plans.';
+      patientRecords = [];
+      patientLoadState = 'idle';
+      selectedPatientId = sessionRecord ? sessionRecord.id : null;
+      renderReminders();
+      showView(location.hash.slice(1));
+    }
+
+    function groupMedsByTime(meds) {
+      const groups = { Morning: [], Afternoon: [], Night: [], 'As Needed (SOS)': [] };
+      meds.forEach((m) => getTimingBadges(m.timing).forEach((b) => {
+        (groups[b.label] || groups.Morning).push(m);
+      }));
+      return groups;
+    }
+
+    function timeGroupHtml(groups, compact) {
+      return Object.entries(groups)
+        .filter(([label, list]) => list.length || label !== 'As Needed (SOS)')
+        .map(([label, list]) => `
+          <div class="${compact ? 'rounded-lg bg-slate-50 p-4' : 'card p-5'}">
+            <p class="text-lg font-bold text-[#1e3a5f]">${escapeHtml(label)}</p>
+            <ul class="mt-2 space-y-1 text-base text-slate-700">
+              ${list.length ? list.map((m) => `<li><strong>${escapeHtml(m.name)}</strong> <span class="text-slate-500">${escapeHtml(m.dosage || '')}</span></li>`).join('') : '<li class="text-slate-400">Nothing</li>'}
+            </ul>
+          </div>`)
+        .join('');
+    }
+
+    // Called at the end of renderCarePlan(): mirrors the plan onto the other views.
+    function updateOverview(sessionId, plan) {
+      const meds = Array.isArray(plan.medications) ? plan.medications : [];
+      const flags = Array.isArray(plan.red_flag_symptoms) ? plan.red_flag_symptoms : [];
+      const follow = plan.follow_up || {};
+      document.getElementById('dashMedCount').textContent = meds.length;
+      document.getElementById('dashFollowDate').textContent = follow.date || 'As scheduled';
+      document.getElementById('dashFlagCount').textContent = flags.length;
+      const status = document.getElementById('dashPlanStatus');
+      status.textContent = 'Ready';
+      status.className = 'mt-1 text-xl font-bold text-teal-700';
+
+      const groups = groupMedsByTime(meds);
+      document.getElementById('dashMedList').innerHTML = meds.length
+        ? `<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">${timeGroupHtml(groups, true)}</div>
+           <button type="button" onclick="showView('medications')" class="btn-secondary mt-4">See full medicine schedule</button>`
+        : '<p class="text-lg text-slate-600">No medicines were listed in your discharge summary.</p>';
+      document.getElementById('medTimeGrid').innerHTML = meds.length ? timeGroupHtml(groups, false) : '';
+
+      sessionRecord = {
+        id: `session-${sessionId}`,
+        session: true,
+        patient_name: plan.patient_name || 'Patient',
+        title: 'Care plan from this visit',
+        status: 'published',
+        status_label: 'Ready',
+        ready: true,
+        hospital_name: null,
+        discharge_date: null,
+        open_flags: 0,
+        meds: meds.length,
+        follow_up: follow.date || null,
+      };
+      selectedPatientId = sessionRecord.id;
+      renderPatientList();
+    }
+
+    const SAMPLE_PATIENTS = [
+      { id: 'sample-1', sample: true, patient_name: 'Aarav Sharma', title: 'Laparoscopic appendectomy', hospital_name: 'Apollo Specialty Hospital', status: 'published', status_label: 'Ready', ready: true, discharge_date: '2026-12-05', open_flags: 0 },
+      { id: 'sample-2', sample: true, patient_name: 'Meena Iyer', title: 'Total knee replacement', hospital_name: 'Apollo Specialty Hospital', status: 'needs_review', status_label: 'Needs review', discharge_date: '2026-12-03', open_flags: 2 },
+      { id: 'sample-3', sample: true, patient_name: 'Ramesh Kulkarni', title: 'Cardiac care — angioplasty', hospital_name: 'Apollo Specialty Hospital', status: 'extracting', status_label: 'Processing', processing: true, discharge_date: '2026-12-06', open_flags: 0 },
+    ];
+
+    function recordCategory(r) {
+      if (r.processing) return 'processing';
+      if (r.status === 'needs_review' || r.awaiting_signoff || r.open_flags > 0) return 'review';
+      if (r.ready) return 'ready';
+      return 'other';
+    }
+
+    const CATEGORY_STYLE = {
+      ready: 'bg-teal-50 text-teal-800 ring-teal-200',
+      review: 'bg-amber-50 text-amber-900 ring-amber-200',
+      processing: 'bg-slate-100 text-slate-700 ring-slate-200',
+      other: 'bg-slate-100 text-slate-700 ring-slate-200',
+    };
+
+    function allPatientRecords() {
+      const real = (sessionRecord ? [sessionRecord] : []).concat(patientRecords);
+      return real.length ? real : SAMPLE_PATIENTS;
+    }
+
+    async function loadPatientRecords() {
+      if (!authUser) return;
+      patientLoadState = 'loading';
+      renderPatientList();
+      try {
+        const res = await authFetch('/api/v1/documents');
+        patientRecords = res.ok ? await res.json() : [];
+        patientLoadState = res.ok ? 'ok' : 'error';
+      } catch (_) {
+        patientRecords = [];
+        patientLoadState = 'error';
+      }
+      renderPatientList();
+    }
+
+    function formatDate(iso) {
+      if (!iso) return null;
+      const d = new Date(iso);
+      return isNaN(d) ? iso : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function renderPatientList() {
+      const list = document.getElementById('patientList');
+      const count = document.getElementById('patientCount');
+      if (patientLoadState === 'loading') {
+        list.innerHTML = '<li class="text-lg text-slate-500">Loading records…</li>';
+        count.textContent = '';
+        return;
+      }
+      const q = document.getElementById('patientSearch').value.trim().toLowerCase();
+      const filter = document.getElementById('patientFilter').value;
+      const records = allPatientRecords();
+      const shown = records.filter((r) => {
+        const text = [r.patient_name, r.patient_email, r.title, r.hospital_name].filter(Boolean).join(' ').toLowerCase();
+        return (!q || text.includes(q)) && (filter === 'all' || recordCategory(r) === filter);
+      });
+      const usingSamples = records === SAMPLE_PATIENTS;
+      count.textContent = `${shown.length} of ${records.length} record${records.length === 1 ? '' : 's'}` +
+        (usingSamples ? ' — sample records shown for preview' : '') +
+        (patientLoadState === 'error' ? ' — could not load saved records' : '');
+      list.innerHTML = shown.length
+        ? shown.map((r) => {
+            const cat = recordCategory(r);
+            const active = r.id === selectedPatientId;
+            return `<li><button type="button" onclick="selectPatient('${escapeHtml(r.id)}')" aria-pressed="${active}"
+              class="card w-full p-4 text-left hover:border-teal-600 ${active ? 'border-teal-700 ring-2 ring-teal-100' : ''}">
+              <span class="flex items-start justify-between gap-2">
+                <span class="text-lg font-bold text-slate-900">${escapeHtml(r.patient_name || r.title || 'Discharge record')}</span>
+                <span class="shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${CATEGORY_STYLE[cat]}">${escapeHtml(r.status_label || r.status)}</span>
+              </span>
+              <span class="mt-1 block text-base text-slate-600">${escapeHtml(r.title || '')}${r.sample ? ' · Sample' : ''}</span>
+            </button></li>`;
+          }).join('')
+        : '<li class="text-lg text-slate-500">No records match your search.</li>';
+      if (selectedPatientId && !records.some((r) => r.id === selectedPatientId)) selectedPatientId = null;
+      renderPatientDetail(records.find((r) => r.id === selectedPatientId));
+    }
+
+    function selectPatient(id) {
+      selectedPatientId = id;
+      renderPatientList();
+      if (window.innerWidth < 1024) document.getElementById('patientDetail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderPatientDetail(r) {
+      const box = document.getElementById('patientDetail');
+      if (!r) {
+        box.innerHTML = '<p class="text-lg text-slate-500">Select a record to see the details.</p>';
+        return;
+      }
+      const rows = [
+        ['Record', r.title],
+        ['Status', r.status_label || r.status],
+        ['Hospital', r.hospital_name || (r.session ? null : 'Self-uploaded')],
+        ['Discharge date', formatDate(r.discharge_date)],
+        ['Uploaded', formatDate(r.created_at)],
+        ['Email', r.patient_email],
+        ['Medicines', r.meds],
+        ['Next follow-up', r.follow_up],
+        ['Items to review', r.open_flags ? `${r.open_flags} open` : null],
+        ['Note', r.status_reason],
+      ].filter(([, v]) => v !== null && v !== undefined && v !== '');
+      const actions = r.session
+        ? `<div class="mt-6 flex flex-wrap gap-3">
+            <button type="button" onclick="showView('discharge')" class="btn-primary">Discharge summary</button>
+            <button type="button" onclick="showView('medications')" class="btn-secondary">Medicines</button>
+            <button type="button" onclick="showView('followup')" class="btn-secondary">Follow-up</button>
+            <button type="button" onclick="showView('voice')" class="btn-secondary">Talk to HeyKoala</button>
+          </div>`
+        : r.sample
+          ? '<p class="mt-6 rounded-lg bg-slate-50 p-4 text-base text-slate-600">This is a sample record for preview. Real records appear here once discharge summaries are added.</p>'
+          : '';
+      box.innerHTML = `
+        <h3 class="text-2xl font-bold text-[#1e3a5f]">${escapeHtml(r.patient_name || 'Discharge record')}</h3>
+        <dl class="mt-4 divide-y divide-slate-100">
+          ${rows.map(([k, v]) => `<div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3"><dt class="text-base font-semibold text-slate-500">${escapeHtml(k)}</dt><dd class="text-lg text-slate-900 sm:col-span-2">${escapeHtml(String(v))}</dd></div>`).join('')}
+        </dl>${actions}`;
+    }
+
+    const REMINDERS = [
+      'Bring this discharge summary to the visit',
+      'Bring all your medicines (or a list of them)',
+      'Write down any questions or new symptoms',
+      'Arrange transport or someone to come with you',
+    ];
+
+    function renderReminders() {
+      let done = {};
+      try { done = JSON.parse(localStorage.getItem('da_followup_reminders') || '{}'); } catch (_) {}
+      document.getElementById('followUpReminders').innerHTML = REMINDERS.map((text, i) => `
+        <li><label class="flex cursor-pointer items-center gap-4 rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
+          <input type="checkbox" class="h-6 w-6 shrink-0 accent-teal-700" ${done[i] ? 'checked' : ''} onchange="toggleReminder(${i}, this.checked)" />
+          <span class="text-lg text-slate-800">${escapeHtml(text)}</span>
+        </label></li>`).join('');
+    }
+
+    function toggleReminder(i, checked) {
+      let done = {};
+      try { done = JSON.parse(localStorage.getItem('da_followup_reminders') || '{}'); } catch (_) {}
+      done[i] = checked;
+      localStorage.setItem('da_followup_reminders', JSON.stringify(done));
+    }
+
+    renderReminders();
+    showView(location.hash.slice(1));
   </script>
 </body>
 </html>

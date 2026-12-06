@@ -24,7 +24,7 @@ def build_agent_config(
     system_prompt = _VOICE_PROMPT_PATH.read_text(encoding="utf-8")
 
     if settings.voice_stt_provider == "sarvam":
-        stt_lang = preferred_language if preferred_language in {"en-IN", "unknown"} else settings.voice_stt_language
+        stt_lang = "unknown"
         stt_config = {"provider": "sarvam", "config": {"model": "saaras:v3", "language": stt_lang}}
     else:
         stt_config = {"provider": "inference", "config": {"model": "deepgram/nova-3", "language": "en"}}

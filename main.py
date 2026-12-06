@@ -12,6 +12,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from dotenv import load_dotenv
@@ -720,31 +721,49 @@ async def start_voice_call(
     )
     override_base = (payload.public_base_url or "").strip().rstrip("/")
     if override_base:
+        parsed_override = urlparse(override_base)
+        if parsed_override.scheme not in ("http", "https") or not parsed_override.netloc or " " in override_base:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"'{override_base}' is not a valid tunnel URL. Run `cloudflared tunnel --url http://127.0.0.1:8000` "
+                    "in a terminal and paste only the https://....trycloudflare.com address it prints."
+                ),
+            )
         public_base_url = override_base
     else:
         public_base_url = _get_public_base_url(request)
     webhook_url = f"{public_base_url}/api/koala/config"
 
-    if not any(h in public_base_url for h in ("localhost", "127.0.0.1")):
-        try:
-            async with httpx.AsyncClient(timeout=5.0) as client:
-                tunnel_resp = await client.get(f"{public_base_url}/api/health")
-            if tunnel_resp.status_code >= 400:
-                raise HTTPException(
-                    status_code=502,
-                    detail=(
-                        f"Your PUBLIC_BASE_URL tunnel ({public_base_url}) returned HTTP {tunnel_resp.status_code}. "
-                        "Run `cloudflared tunnel --url http://127.0.0.1:8000` in PowerShell, then paste the new https:// URL below (or open that URL directly)."
-                    ),
-                )
-        except httpx.HTTPError as exc:
+    public_host = (urlparse(public_base_url).hostname or "").lower()
+    if public_host in ("localhost", "127.0.0.1", "0.0.0.0", ""):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Hey Koala cannot reach {public_base_url} to load the agent config, so the voice agent would never join. "
+                "Set PUBLIC_BASE_URL in .env to your https:// tunnel, or paste the tunnel URL below."
+            ),
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            tunnel_resp = await client.get(f"{public_base_url}/api/health")
+        if tunnel_resp.status_code >= 400:
             raise HTTPException(
                 status_code=502,
                 detail=(
-                    f"Your PUBLIC_BASE_URL tunnel ({public_base_url}) is unreachable ({exc}). "
-                    "Run `cloudflared tunnel --url http://127.0.0.1:8000` in PowerShell, then paste the new https:// URL below."
+                    f"Your PUBLIC_BASE_URL tunnel ({public_base_url}) returned HTTP {tunnel_resp.status_code}. "
+                    "Run `cloudflared tunnel --url http://127.0.0.1:8000` in PowerShell, then paste the new https:// URL below (or open that URL directly)."
                 ),
-            ) from exc
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                f"Your PUBLIC_BASE_URL tunnel ({public_base_url}) is unreachable ({exc}). "
+                "Run `cloudflared tunnel --url http://127.0.0.1:8000` in PowerShell, then paste the new https:// URL below."
+            ),
+        ) from exc
 
     if override_base:
         ACTIVE_PUBLIC_BASE_URL = override_base
@@ -842,6 +861,7 @@ async def start_voice_call(
         "room_name": room_name,
         "agent_name": agent_name,
         "livekit_url": livekit_url,
+        "webhook_url": webhook_url,
     }
 
 
@@ -892,7 +912,7 @@ async def koala_agent_config(request: Request) -> JSONResponse:
             "provider": "sarvam",
             "config": {
                 "model": "saaras:v3",
-                "language": "en-IN",
+                "language": "unknown",
             },
         },
         "llm_config": {
